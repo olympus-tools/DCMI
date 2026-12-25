@@ -296,3 +296,40 @@ def test_write_supports_attributes(tmp_path: Path):
 
     written = DCMI(file_path=tmp_path / "output.dcm").parameter
     assert written["a"]["value"] == 1.5
+
+
+@pytest.mark.parametrize(
+    "parameter, message",
+    [
+        ({"value": 1.0}, "'a' has no supported DCM keyword"),
+        (
+            {
+                "dcm_keyword": "GRUPPENKENNLINIE",
+                "value": [1.0],
+                "name_breakpoints_1": "ax",
+            },
+            "axis parameter 'ax' is missing",
+        ),
+    ],
+    ids=["keyword", "axis"],
+)
+def test_write_invalid_parameter_keeps_existing_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], parameter: dict, message: str
+):
+    """An invalid parameter is reported and an existing file stays unchanged.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        capsys (pytest.CaptureFixture[str]): Captured output.
+        parameter (dict): Invalid parameter.
+        message (str): Expected part of the message.
+    """
+    output_path = tmp_path / "output.dcm"
+    output_path.write_text("existing", encoding="utf-8")
+    dcm = DCMI()
+    dcm.parameter["a"] = parameter
+
+    dcm.write(output_path=output_path, meta_data=META_DATA)
+
+    assert output_path.read_text(encoding="utf-8") == "existing"
+    assert message in capsys.readouterr().out

@@ -34,6 +34,7 @@ limitations under the License:
 import re
 import shlex
 from datetime import datetime
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -426,7 +427,7 @@ class DCMI:
                 for name, parameter in self.parameter.items()
             }
 
-            with open(output_path, "w", encoding=encoding_type) as file:
+            with StringIO() as file:
                 file.write(metadata_str)
 
                 for parameter_name, parameter_value in parameters.items():
@@ -553,7 +554,10 @@ class DCMI:
                                 DCMI._dcm_array1d_str("ST/X", parameter_value.value)
                             )
                         case _:
-                            pass
+                            raise ValueError(
+                                f"Parameter '{parameter_name}' has no supported DCM "
+                                f"keyword: {parameter_keyword}"
+                            )
 
                     param_str.extend(
                         [
@@ -570,6 +574,10 @@ class DCMI:
                     file.write(param_str)
                     file.write("END\n\n")
 
+                content = file.getvalue()
+
+            output_path.write_text(content, encoding=encoding_type)
+
         except OSError as e:
             error_msg = (
                 f"Error writing DCM file '{output_path}': Missing write permissions or "
@@ -577,11 +585,10 @@ class DCMI:
             )
             print(error_msg)
         except KeyError as e:
-            error_msg = (
-                f"Metadata error: The expected key {e} is missing. Please ensure "
-                f"'version' and 'username' are included in `meta_data`."
+            print(
+                f"Error writing DCM file '{output_path}': The axis parameter {e} is "
+                "missing."
             )
-            print(error_msg)
         except Exception as e:
             error_msg = f"An unexpected error occurred while writing the DCM file '{output_path}': {e}"
             print(error_msg)
