@@ -11,6 +11,8 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 - Migrated development and CI dependency management to uv.
 - Added Python 3.14 support while retaining Python 3.13.7 compatibility.
+- Third-party licenses are listed in `THIRD_PARTY_LICENSES.txt` in every release
+  archive instead of the `NOTICE` file.
 
 ## [0.1.0]
 
