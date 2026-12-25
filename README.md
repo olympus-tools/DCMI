@@ -127,6 +127,15 @@ DCMI follows the ETAS technical note "DCM File Formats" for format 2.x:
 - **Maps:** `KENNFELD`, `FESTKENNFELD`, `GRUPPENKENNFELD`
 - **Axes:** `STUETZSTELLENVERTEILUNG`
 
+`TEXTSTRING` and the axis keywords `ST_TX/X` and `ST_TX/Y` for texts are not part of
+the technical note.
+
+> [!WARNING]
+> Function definitions, module headers, variant coding, and the lines `FUNKTION`,
+> `DISPLAYNAME`, and `VAR` are ignored when reading and therefore missing after
+> writing. If a file contains several variants of a parameter, only the last one is
+> kept.
+
 ## Releases
 
 The version is defined in `pyproject.toml`. See the
