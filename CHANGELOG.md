@@ -7,6 +7,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Sphinx documentation.
+
 ### Changed
 
 - Migrated development and CI dependency management to uv.

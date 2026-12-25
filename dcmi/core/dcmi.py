@@ -46,16 +46,11 @@ class DCMI:
     This class loads and manages DCM parameter files, providing access to
     the parsed parameters through a dictionary.
 
-    Usage:
-        # Load from file
-        param = DCMI(file_path="path/to/file.dcm")
-        if param.parameter:
-            # Access parameter
-            value = param.parameter["parameter_name"]
+    Example::
 
-        # Create empty
-        param = DCMI()
-        param.parameter["new_param"] = {...}
+        param = DCMI(file_path=Path("path/to/file.dcm"))
+        if param.parameter:
+            value = param.parameter["parameter_name"]["value"]
     """
 
     DCMValueLength = 6

@@ -13,6 +13,7 @@
 #   - make thirdpartycheck
 #   - make release-licenses
 #   - make release
+#   - make docs
 #   - make clean
 
 UPGRADE ?= true
@@ -98,6 +99,12 @@ release-licenses: thirdpartycheck
 # build-package clears dist, so the license file has to be created afterwards.
 release: release-checklist release-changelog thirdpartycheck build-package release-licenses
 	@echo "Release checks and artifacts completed. Tagging and uploading remain manual."
+
+.PHONY: docs
+docs: setup-venv
+	uv run sphinx-build -M html docs/sphinx docs/sphinx/_build
+	@echo ""
+	@echo "Open docs/sphinx/_build/html/index.html in your browser."
 
 .PHONY: clean
 clean:

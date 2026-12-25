@@ -55,7 +55,13 @@ dev = [
     "pip-licenses>=6.0.2",
     "dcmi[test]",
 ]
-docs = []
+docs = [
+    "sphinx>=9.2.0",
+    "furo>=2025.12.19",
+    "myst-parser>=5.2.0",
+    "sphinx-autodoc-typehints>=3.17.6",
+    "sphinxcontrib-mermaid>=2.1.1",
+]
 release = [
     "dcmi[dev]",
     "dcmi[docs]",
