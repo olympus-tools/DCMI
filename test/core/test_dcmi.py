@@ -231,15 +231,37 @@ def test_load_text_without_space(tmp_path: Path):
     assert parameter["a"]["unit"] == "m"
 
 
-def test_load_missing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
-    """A missing file results in no parameters and a message.
+def test_load_missing_file(tmp_path: Path):
+    """A missing file raises an error.
 
     Args:
         tmp_path (Path): Temporary directory.
-        capsys (pytest.CaptureFixture[str]): Captured output.
     """
-    assert DCMI(file_path=tmp_path / "missing.dcm").parameter == {}
-    assert "DCM file not found" in capsys.readouterr().out
+    with pytest.raises(FileNotFoundError, match="missing.dcm"):
+        DCMI(file_path=tmp_path / "missing.dcm")
+
+
+@pytest.mark.parametrize(
+    "content, message",
+    [
+        ("FESTWERT \n WERT 1\nEND\n", "'FESTWERT'.*name is missing"),
+        ("FESTWERT b\nEND\n", "'FESTWERT b'.*value is missing"),
+        ("TEXTSTRING b\nEND\n", "'TEXTSTRING b'.*value is missing"),
+        ("FESTWERTEBLOCK b 3 @ 2\n WERT 1 2\nEND\n", "b 3 @ 2'.*Expected 6.*found 2"),
+        ("KENNFELD b 1 2\n ST/X 1\n ST/Y 1 2\n WERT 1\nEND\n", "Expected 2.*found 1"),
+    ],
+    ids=["name", "scalar", "text", "block", "map"],
+)
+def test_load_invalid_parameter(tmp_path: Path, content: str, message: str):
+    """An invalid parameter raises an error that names it.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        content (str): Invalid parameter.
+        message (str): Expected pattern of the error message.
+    """
+    with pytest.raises(ValueError, match=message):
+        _read(tmp_path, f"FESTWERT a\n WERT 1\nEND\n{content}")
 
 
 # TEST: __init__
@@ -349,31 +371,52 @@ def test_write_supports_attributes(tmp_path: Path):
                 "value": [1.0],
                 "name_breakpoints_1": "ax",
             },
-            "axis parameter 'ax' is missing",
+            "axis 'ax' of parameter 'a' is missing",
+        ),
+        (
+            {
+                "dcm_keyword": "GRUPPENKENNFELD",
+                "value": [[1.0], [2.0]],
+                "name_breakpoints_1": "b",
+                "name_breakpoints_2": "b",
+            },
+            "values of parameter 'a' do not match its axes",
         ),
     ],
-    ids=["keyword", "axis"],
+    ids=["keyword", "axis", "size"],
 )
 def test_write_invalid_parameter_keeps_existing_file(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], parameter: dict, message: str
+    tmp_path: Path, parameter: dict, message: str
 ):
-    """An invalid parameter is reported and an existing file stays unchanged.
+    """An invalid parameter raises an error and an existing file stays unchanged.
 
     Args:
         tmp_path (Path): Temporary directory.
-        capsys (pytest.CaptureFixture[str]): Captured output.
         parameter (dict): Invalid parameter.
-        message (str): Expected part of the message.
+        message (str): Expected part of the error message.
     """
     output_path = tmp_path / "output.dcm"
     output_path.write_text("existing", encoding="utf-8")
     dcm = DCMI()
     dcm.parameter["a"] = parameter
+    dcm.parameter["b"] = {"dcm_keyword": "STUETZSTELLENVERTEILUNG", "value": [1.0]}
 
-    dcm.write(output_path=output_path, meta_data=META_DATA)
+    with pytest.raises(ValueError, match=message):
+        dcm.write(output_path=output_path, meta_data=META_DATA)
 
     assert output_path.read_text(encoding="utf-8") == "existing"
-    assert message in capsys.readouterr().out
+
+
+def test_write_missing_directory(tmp_path: Path):
+    """An output path that cannot be written raises an error.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    with pytest.raises(FileNotFoundError):
+        DCMI().write(
+            output_path=tmp_path / "missing" / "output.dcm", meta_data=META_DATA
+        )
 
 
 def test_write_map_format(tmp_path: Path):

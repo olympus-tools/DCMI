@@ -105,32 +105,23 @@ class DCMI:
             file_path (Path): Path to the DCM file to load.
 
         Returns:
-            dict[str, Any]: Parameters by name, empty if the file cannot be read.
+            dict[str, Any]: Parameters by name.
         """
-        try:
-            with open(file_path, encoding=DCMI._detect_encoding(file_path)) as dcm_file:
-                dcm_content = dcm_file.read().replace("\t", " ")
+        with open(file_path, encoding=DCMI._detect_encoding(file_path)) as dcm_file:
+            dcm_content = dcm_file.read().replace("\t", " ")
 
-            block_pattern = rf"^ *(?:{'|'.join(_KEYWORDS)}) [\s\S]*?^ *END\b"
+        block_pattern = rf"^ *(?:{'|'.join(_KEYWORDS)}) [\s\S]*?^ *END\b"
 
-            parameter: dict[str, Any] = {}
-            for block in re.findall(block_pattern, dcm_content, flags=re.MULTILINE):
+        parameter: dict[str, Any] = {}
+        for block in re.findall(block_pattern, dcm_content, flags=re.MULTILINE):
+            try:
                 parameter.update(DCMI._parse_parameter(block))
-            return parameter
-
-        except FileNotFoundError:
-            error_msg = f"DCM file not found: '{file_path}'"
-            print(error_msg)
-            return {}
-        except OSError as e:
-            error_msg = f"Error reading DCM file '{file_path}': {e}"
-            print(error_msg)
-            return {}
-        except Exception as e:
-            # For all other unexpected errors
-            error_msg = f"An unexpected error occurred while parsing the DCM file '{file_path}': {e}"
-            print(error_msg)
-            return {}
+            except ValueError as e:
+                header = block.strip().splitlines()[0].strip()
+                raise ValueError(
+                    f"Invalid parameter '{header}' in DCM file '{file_path}': {e}"
+                ) from e
+        return parameter
 
     @staticmethod
     @typechecked
@@ -145,7 +136,10 @@ class DCMI:
                 they are defined in the parameter itself.
         """
         header, *lines = block.strip().splitlines()
-        keyword, name, *dimensions = DCMI._split_line_tokens(header)
+        keyword, *names = DCMI._split_line_tokens(header)
+        if not names:
+            raise ValueError("The name is missing.")
+        name, *dimensions = names
 
         texts: dict[str, str | None] = {}
         axis_names: dict[str, str | None] = {}
@@ -184,6 +178,8 @@ class DCMI:
         }
         result = {name: parameter}
 
+        if keyword in ("FESTWERT", "TEXTSTRING") and not value:
+            raise ValueError("The value is missing.")
         if keyword == "STUETZSTELLENVERTEILUNG":
             parameter["unit"] = texts.get("EINHEIT_X")
             parameter["value"] = breakpoints_1
@@ -241,6 +237,10 @@ class DCMI:
         Returns:
             list[list[float | str]]: Two-dimensional list.
         """
+        if len(value) < size_x * size_y:
+            raise ValueError(
+                f"Expected {size_x * size_y} values, but found {len(value)}."
+            )
         return [[value[x + y * size_x] for y in range(size_y)] for x in range(size_x)]
 
     @staticmethod
@@ -319,8 +319,7 @@ class DCMI:
     ):
         """Write `parameter` to a DCM file.
 
-        Errors are printed, not raised. An existing file stays unchanged if a
-        parameter is invalid.
+        An existing file stays unchanged if a parameter is invalid.
 
         DAMOS DCM format is defined on:
         https://www.etas.com/ww/en/downloads/?path=%252F&page=1&order=asc&layout=table&search=TechNote_DCM_File_Formats.pdf
@@ -330,45 +329,29 @@ class DCMI:
             meta_data (dict[str, str]): Metadata for the file header with the
                 optional keys `version` (ARES version) and `username`.
         """
-        try:
-            encoding_type = "utf-8"
-            time_stamp = datetime.now().astimezone()
-            metadata_str = [
-                f'* encoding="{encoding_type}"',
-                "* DAMOS-Austauschdatei",
-                f"* Erstellt mit ARES {meta_data.get('version', 'UNKNOWN')}",
-                f"* Erstellt von: {meta_data.get('username', 'UNKNOWN')}",
-                f"* Erstellt am: {time_stamp.strftime('%d.%m.%Y %H:%M:%S')}",
-                "\n",
-            ]
-            metadata_str = "\n".join(metadata_str)
+        encoding_type = "utf-8"
+        time_stamp = datetime.now().astimezone()
+        metadata_str = [
+            f'* encoding="{encoding_type}"',
+            "* DAMOS-Austauschdatei",
+            f"* Erstellt mit ARES {meta_data.get('version', 'UNKNOWN')}",
+            f"* Erstellt von: {meta_data.get('username', 'UNKNOWN')}",
+            f"* Erstellt am: {time_stamp.strftime('%d.%m.%Y %H:%M:%S')}",
+            "\n",
+        ]
+        metadata_str = "\n".join(metadata_str)
 
-            parameters = {
-                name: SimpleNamespace(**{**dict.fromkeys(_FIELDS), **parameter})
-                if isinstance(parameter, dict)
-                else parameter
-                for name, parameter in self.parameter.items()
-            }
+        parameters = {
+            name: SimpleNamespace(**{**dict.fromkeys(_FIELDS), **parameter})
+            if isinstance(parameter, dict)
+            else parameter
+            for name, parameter in self.parameter.items()
+        }
 
-            content = metadata_str + "".join(
-                DCMI._format_parameter(name, parameters) for name in parameters
-            )
-            output_path.write_text(content, encoding=encoding_type)
-
-        except OSError as e:
-            error_msg = (
-                f"Error writing DCM file '{output_path}': Missing write permissions or "
-                f"an invalid path.\nDetails: {e}"
-            )
-            print(error_msg)
-        except KeyError as e:
-            print(
-                f"Error writing DCM file '{output_path}': The axis parameter {e} is "
-                "missing."
-            )
-        except Exception as e:
-            error_msg = f"An unexpected error occurred while writing the DCM file '{output_path}': {e}"
-            print(error_msg)
+        content = metadata_str + "".join(
+            DCMI._format_parameter(name, parameters) for name in parameters
+        )
+        output_path.write_text(content, encoding=encoding_type)
 
     @staticmethod
     @typechecked
@@ -419,12 +402,27 @@ class DCMI:
                 dimensions = f" {len(value)}"
                 lines = DCMI._dcm_array1d_str("WERT", value)
         else:
+            required_axes = [parameter.name_breakpoints_1]
+            if keyword in _MAP_KEYWORDS:
+                required_axes.append(parameter.name_breakpoints_2)
+            for axis_name in required_axes:
+                if axis_name not in parameters:
+                    raise ValueError(
+                        f"The axis '{axis_name}' of parameter '{name}' is missing."
+                    )
+
             axis_x = parameters[parameter.name_breakpoints_1]
             axis_units = DCMI._dcm_text_str("EINHEIT_X", axis_x.unit)
             lines = DCMI._dcm_array1d_str("ST/X", axis_x.value)
             if keyword in _MAP_KEYWORDS:
                 axis_y = parameters[parameter.name_breakpoints_2]
                 axis_units += DCMI._dcm_text_str("EINHEIT_Y", axis_y.unit)
+                if len(value) != len(axis_x.value) or any(
+                    len(row) != len(axis_y.value) for row in value
+                ):
+                    raise ValueError(
+                        f"The values of parameter '{name}' do not match its axes."
+                    )
                 dimensions = f" {len(axis_x.value)} {len(axis_y.value)}"
                 lines += DCMI._dcm_map_str(axis_y.value, value)
             else:

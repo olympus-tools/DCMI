@@ -96,8 +96,8 @@ The axes of `KENNLINIE`, `FESTKENNLINIE`, `KENNFELD`, and `FESTKENNFELD` are
 added as separate parameters named `<name>_static_breakpoints_1` and
 `<name>_static_breakpoints_2`.
 
-If a file is missing or cannot be parsed, DCMI prints a message and `parameter`
-is empty.
+If a file cannot be read, DCMI raises an `OSError`, for example `FileNotFoundError`.
+An invalid parameter raises a `ValueError` that names it.
 
 ### Writing a DCM file
 
@@ -111,8 +111,8 @@ dcm.write(
 )
 ```
 
-Errors while writing are printed, not raised. An existing file stays unchanged if
-a parameter is invalid.
+An invalid parameter raises a `ValueError`, and an existing file stays unchanged. If
+the file cannot be written, DCMI raises an `OSError`.
 
 ## Supported Keywords
 

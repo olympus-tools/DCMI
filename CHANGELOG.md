@@ -22,6 +22,8 @@ and the project follows [Semantic Versioning](https://semver.org/).
   tags.
 - `write` expects two-dimensional values as `value[x][y]`, the same order as
   returned when reading, instead of `value[y][x]`.
+- Errors while reading and writing are raised as `OSError` or `ValueError` instead
+  of being printed.
 
 ### Fixed
 
