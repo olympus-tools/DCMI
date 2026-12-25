@@ -35,6 +35,7 @@ import re
 import shlex
 from datetime import datetime
 from io import StringIO
+from itertools import groupby
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -447,7 +448,10 @@ class DCMI:
                             unit_str.extend(
                                 DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
                             )
-                            value_str.append(f"\tWERT\t{parameter_value.value!s}")
+                            if isinstance(parameter_value.value, str):
+                                value_str.append(f'\tTEXT\t"{parameter_value.value}"')
+                            else:
+                                value_str.append(f"\tWERT\t{parameter_value.value!s}")
                         case "TEXTSTRING":
                             value_str.append(f'\tTEXT\t"{parameter_value.value}"')
                         case "FESTWERTEBLOCK":
@@ -654,12 +658,15 @@ class DCMI:
         Returns:
             list[str]: A list of formatted string lines for the DCM file.
         """
-        output_array = [
-            [str(n) for n in input_array[i : i + DCMI.DCMValueLength]]
-            for i in range(0, len(input_array), DCMI.DCMValueLength)
-        ]
-        output_array = [[f"\t{title}"] + sublist for sublist in output_array]
-        output_array = ["\t" + " ".join(sublist) for sublist in output_array]
+        text_titles = {"WERT": "TEXT", "ST/X": "ST_TX/X", "ST/Y": "ST_TX/Y"}
+        output_array = []
+        for is_text, group in groupby(input_array, key=lambda n: isinstance(n, str)):
+            line_title = text_titles[title] if is_text else title
+            values = [f'"{n}"' if is_text else str(n) for n in group]
+            output_array.extend(
+                f"\t\t{line_title} {' '.join(values[i : i + DCMI.DCMValueLength])}"
+                for i in range(0, len(values), DCMI.DCMValueLength)
+            )
 
         return output_array
 

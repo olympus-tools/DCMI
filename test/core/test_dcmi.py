@@ -278,6 +278,9 @@ def _write_and_read(tmp_path: Path, content: str) -> tuple[DCMI, DCMI, str]:
         'GRUPPENKENNFELD a 3 2\n LANGNAME "text"\n EINHEIT_X "s"\n EINHEIT_Y "K"\n'
         ' EINHEIT_W "m"\n* SSTX ax\n* SSTY ay\n ST/X 1 2 3\n'
         " ST/Y 10\n WERT 1 2 3\n ST/Y 20\n WERT 4 5 6\nEND\n",
+        'FESTWERT a\n TEXT "on state"\nEND\n',
+        'FESTWERTEBLOCK a 3\n TEXT "on state" "2"\n WERT 3\nEND\n',
+        'STUETZSTELLENVERTEILUNG a 2\n ST_TX/X "on state" "off"\nEND\n',
     ],
     ids=[
         "scalar",
@@ -288,6 +291,9 @@ def _write_and_read(tmp_path: Path, content: str) -> tuple[DCMI, DCMI, str]:
         "block_2d",
         "map",
         "group_map",
+        "scalar_text",
+        "block_text",
+        "axis_text",
     ],
 )
 def test_write_round_trip(tmp_path: Path, content: str):
