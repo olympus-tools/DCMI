@@ -32,7 +32,6 @@ limitations under the License:
 """
 
 import re
-import shlex
 from datetime import datetime
 from itertools import groupby
 from pathlib import Path
@@ -121,7 +120,28 @@ class DCMI:
                 raise ValueError(
                     f"Invalid parameter '{header}' in DCM file '{file_path}': {e}"
                 ) from e
+        DCMI._resolve_axis_names(parameter)
         return parameter
+
+    @staticmethod
+    @typechecked
+    def _resolve_axis_names(parameter: dict[str, Any]):
+        """Remove the module from axis names such as `axis\\module` in place.
+
+        ASCET appends the module to the name of a distribution in `SSTX` and `SSTY`,
+        but not in `STUETZSTELLENVERTEILUNG`.
+
+        Args:
+            parameter (dict[str, Any]): Parameters by name.
+        """
+        for entry in parameter.values():
+            for field in ("name_breakpoints_1", "name_breakpoints_2"):
+                axis_name = entry.get(field)
+                if axis_name is None or axis_name in parameter:
+                    continue
+                short_name = axis_name.split("\\", maxsplit=1)[0]
+                if short_name in parameter:
+                    entry[field] = short_name
 
     @staticmethod
     @typechecked
@@ -268,23 +288,21 @@ class DCMI:
     @staticmethod
     @typechecked
     def _split_line_tokens(line: str) -> list[str]:
-        """Split a line into tokens using shlex, falling back to str.split on parse errors.
+        """Split a line into tokens at spaces, except for spaces in quoted texts.
 
-        This handles malformed lines that contain unmatched or stray quote
-        characters (e.g. a lone ``"``) which would otherwise cause
-        :func:`shlex.split` to raise a :class:`ValueError`.
+        DCM has no escape sequences. Backslashes, for example in axis names, and
+        apostrophes are normal characters.
 
         Args:
             line (str): A single text line to split into tokens.
 
         Returns:
-            list[str]: List of tokens. Uses :func:`shlex.split` when possible,
-                otherwise falls back to :meth:`str.split`.
+            list[str]: List of tokens without the quotes around texts.
         """
-        try:
-            return shlex.split(line)
-        except ValueError:
-            return line.split()
+        return [
+            token[1:-1] if re.fullmatch(r'"[^"]*"', token) else token
+            for token in re.findall(r'"[^"]*"|\S+', line)
+        ]
 
     @staticmethod
     @typechecked

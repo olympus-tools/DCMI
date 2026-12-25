@@ -264,6 +264,23 @@ def test_load_invalid_parameter(tmp_path: Path, content: str, message: str):
         _read(tmp_path, f"FESTWERT a\n WERT 1\nEND\n{content}")
 
 
+def test_load_axis_name_with_module(tmp_path: Path):
+    """The module that ASCET appends to axis names is removed.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    parameter = _read(
+        tmp_path,
+        "GRUPPENKENNLINIE a 1\n*SSTX ax\\module\n ST/X 1\n WERT 2\nEND\n"
+        "GRUPPENKENNLINIE b 1\n*SSTX unknown\\module\n ST/X 1\n WERT 2\nEND\n"
+        "STUETZSTELLENVERTEILUNG ax 1\n ST/X 1\nEND\n",
+    ).parameter
+
+    assert parameter["a"]["name_breakpoints_1"] == "ax"
+    assert parameter["b"]["name_breakpoints_1"] == "unknown\\module"
+
+
 # TEST: __init__
 def test_init_without_file():
     """Without a file, the object starts without parameters."""
