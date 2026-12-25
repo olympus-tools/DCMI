@@ -80,8 +80,6 @@ class DCMI:
             value = param.parameter["parameter_name"]["value"]
     """
 
-    DCMValueLength = 6
-
     @typechecked
     def __init__(self, file_path: Path | None = None):
         """Initialize DCMI and optionally load a DCM file.
@@ -561,6 +559,9 @@ class DCMI:
     def _dcm_array1d_str(title: str, input_array: list[int | float | str]) -> list[str]:
         """Formats a one-dimensional array into DCM string lines.
 
+        All values are written in one line, because each line of a matrix or map
+        contains `size_x` values and format 2.x does not limit the line length.
+
         Args:
             title (str): The DCM keyword or title for the data lines (e.g., 'WERT', 'ST/X').
             input_array (list[int | float | str]): A one-dimensional list of
@@ -573,11 +574,8 @@ class DCMI:
         output_array = []
         for is_text, group in groupby(input_array, key=lambda n: isinstance(n, str)):
             line_title = text_titles[title] if is_text else title
-            values = [DCMI._dcm_value_str(n) for n in group]
-            output_array.extend(
-                f"\t\t{line_title} {' '.join(values[i : i + DCMI.DCMValueLength])}"
-                for i in range(0, len(values), DCMI.DCMValueLength)
-            )
+            values = " ".join(DCMI._dcm_value_str(n) for n in group)
+            output_array.append(f"\t{line_title} {values}")
 
         return output_array
 

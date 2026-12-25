@@ -587,3 +587,17 @@ def test_write_value_format(
     dcm.write(output_path=output_path, meta_data=META_DATA)
 
     assert f"\t{expected}\n" in output_path.read_text(encoding="utf-8")
+
+
+def test_write_matrix_rows_in_one_line(tmp_path: Path):
+    """Each line of a matrix contains all values in x-direction.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    _, _, text = _write_and_read(
+        tmp_path,
+        "FESTWERTEBLOCK a 7 @ 2\n WERT 1 2 3 4 5 6 7\n WERT 8 9 10 11 12 13 14\nEND\n",
+    )
+
+    assert "\tWERT 1 2 3 4 5 6 7\n\tWERT 8 9 10 11 12 13 14\n" in text
