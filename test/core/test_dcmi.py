@@ -225,3 +225,10 @@ def test_load_missing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     """
     assert DCMI(file_path=tmp_path / "missing.dcm").parameter == {}
     assert "DCM file not found" in capsys.readouterr().out
+
+
+# TEST: __init__
+def test_init_without_file():
+    """Without a file, the object starts without parameters."""
+    assert DCMI().parameter == {}
+    assert DCMI(file_path=None).parameter == {}

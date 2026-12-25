@@ -56,21 +56,27 @@ class DCMI:
     DCMValueLength = 6
 
     @typechecked
-    def __init__(self, file_path: Path):
+    def __init__(self, file_path: Path | None = None):
         """Initialize DCMI and optionally load a DCM file.
 
         DAMOS DCM format is defined on:
         https://www.etas.com/ww/en/downloads/?path=%252F&page=1&order=asc&layout=table&search=TechNote_DCM_File_Formats.pdf
 
         Args:
-            file_path (Path): Path to the DCM file to load.
+            file_path (Path | None): Path to the DCM file to load. If None, the
+                object starts without parameters.
         """
-        self.file_path: Path = file_path
-        self.parameter: dict[str, Any] = self._load()
+        self.file_path: Path | None = file_path
+        self.parameter: dict[str, Any] = (
+            {} if file_path is None else self._load(file_path)
+        )
 
     @typechecked
-    def _load(self) -> dict[str, Any]:
+    def _load(self, file_path: Path) -> dict[str, Any]:
         """Parses a DCM file and converts it to a validated ParameterModel object.
+
+        Args:
+            file_path (Path): Path to the DCM file to load.
 
         Returns:
             dict[str, Any]: Validated parameter dictionary. Returns empty dict on error.
@@ -94,7 +100,7 @@ class DCMI:
 
             parameter: dict[str, Any] = {}
 
-            with open(self.file_path, encoding=self._detect_encoding()) as dcm_file:
+            with open(file_path, encoding=DCMI._detect_encoding(file_path)) as dcm_file:
                 dcm_content = dcm_file.read()
                 dcm_content = dcm_content.replace("\t", " ")
                 dcm_parameters = re.findall(
@@ -290,21 +296,22 @@ class DCMI:
             return parameter
 
         except FileNotFoundError:
-            error_msg = f"DCM file not found: '{self.file_path}'"
+            error_msg = f"DCM file not found: '{file_path}'"
             print(error_msg)
             return {}
         except OSError as e:
-            error_msg = f"Error reading DCM file '{self.file_path}': {e}"
+            error_msg = f"Error reading DCM file '{file_path}': {e}"
             print(error_msg)
             return {}
         except Exception as e:
             # For all other unexpected errors
-            error_msg = f"An unexpected error occurred while parsing the DCM file '{self.file_path}': {e}"
+            error_msg = f"An unexpected error occurred while parsing the DCM file '{file_path}': {e}"
             print(error_msg)
             return {}
 
+    @staticmethod
     @typechecked
-    def _detect_encoding(self) -> str:
+    def _detect_encoding(file_path: Path) -> str:
         """Return the encoding of the DCM file: UTF-8 or Windows-1252.
 
         Calibration tools on Windows commonly write DCM files as Windows-1252. Text
@@ -312,11 +319,14 @@ class DCMI:
         UTF-8, therefore trying UTF-8 first is safe. A UTF-8 byte order mark is
         skipped.
 
+        Args:
+            file_path (Path): Path to the DCM file.
+
         Returns:
             str: Name of the encoding.
         """
         try:
-            self.file_path.read_bytes().decode("utf-8")
+            file_path.read_bytes().decode("utf-8")
         except UnicodeDecodeError:
             return "cp1252"
         return "utf-8-sig"
