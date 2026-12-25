@@ -90,9 +90,6 @@ dcmi = ["py.typed"]
 [tool.pytest.ini_options]
 testpaths = ["test"]
 python_files = ["test_*.py"]
-addopts = [
-    "--ignore=test/examples",
-]
 
 [tool.ruff]
 # The maximum line length.
@@ -101,9 +98,6 @@ line-length = 88
 target-version = "py313"
 # Excluded files and directories.
 exclude = [
-    "ares/core/version.py",
-    "packages",
-    "submodules",
     ".venv",
 ]
 
