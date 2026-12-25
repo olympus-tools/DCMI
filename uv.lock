@@ -299,6 +299,7 @@ wheels = [
 
 [[package]]
 name = "dcmi"
+version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "typeguard" },
@@ -310,7 +311,6 @@ debug = [
 ]
 dev = [
     { name = "build" },
-    { name = "pip-licenses" },
     { name = "pyright" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -352,7 +352,7 @@ requires-dist = [
     { name = "debugpy", marker = "extra == 'debug'", specifier = ">=1.8.22" },
     { name = "furo", marker = "extra == 'docs'", specifier = ">=2025.12.19" },
     { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=5.2.0" },
-    { name = "pip-licenses", marker = "extra == 'dev'", specifier = ">=6.0.2" },
+    { name = "pip-licenses", marker = "extra == 'release'", specifier = ">=6.0.2" },
     { name = "pyright", marker = "extra == 'dev'", specifier = ">=1.1.414" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9.2.0" },
     { name = "pytest-cov", marker = "extra == 'test'", specifier = ">=7.1.0" },

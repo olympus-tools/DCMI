@@ -8,21 +8,26 @@
 #   - make lint
 #   - make type-check
 #   - make build-package
+#   - make docs
+#   - make clean
 #   - make release-checklist
 #   - make release-changelog
 #   - make thirdpartycheck
 #   - make release-licenses
+#   - make release-artefacts
+#   - make release-upload
 #   - make release
-#   - make docs
-#   - make clean
 
+RELEASE_TAG := $(shell git describe --tags --exact-match --match 'v[0-9]*' 2>/dev/null)
+VERSION := $(shell sed -n 's/^version = "\([^"]*\)"/\1/p' pyproject.toml)
+RELEASE_ARCHIVE := dist/dcmi-$(VERSION)-release.zip
 UPGRADE ?= true
 LOCKED ?= false
 REINSTALL_PACKAGE ?=
 LICENSE_ENV := .venv-licenses
 
-# Run targets in order, even with `make -j`. Otherwise `make release` could build
-# before the checks are finished.
+# Run targets in order, even with `make -j`. Otherwise `make release` could ask for
+# the upload before the checks and builds are finished.
 .NOTPARALLEL:
 
 .PHONY: setup-venv
@@ -63,17 +68,24 @@ type-check: setup-venv
 
 .PHONY: build-package
 build-package: setup-venv
-	rm -rf dist
+	@echo "Building Python packages..."
 	uv build
 	uv run twine check dist/*.whl dist/*.tar.gz
 
 .PHONY: release-checklist
-release-checklist: setup-venv
-	uv run python scripts/release_check.py
+release-checklist:
+	@echo "DCMI Release Checklist:"
+	@test -n "$(VERSION)" || (echo "Error: no version found in pyproject.toml."; exit 1)
+	@test "$(RELEASE_TAG)" = "v$(VERSION)" || (echo "Error: current commit must have tag v$(VERSION)."; exit 1)
+	@test -z "$$(git status --porcelain)" || (echo "Error: working tree must be clean."; git status --short; exit 1)
+	@grep -q '^## \[$(VERSION)\]' CHANGELOG.md || (echo "Error: CHANGELOG.md has no section for $(VERSION)."; exit 1)
+	@echo "Release $(VERSION) is tagged on the current commit."
 
 .PHONY: release-changelog
-release-changelog: setup-venv
-	uv run python scripts/release_check.py --changelog-only
+release-changelog:
+	@test -n "$(VERSION)" || (echo "Error: run this target on a tagged commit."; exit 1)
+	@grep -q '^## \[$(VERSION)\]' CHANGELOG.md || (echo "Error: add ## [$(VERSION)] to CHANGELOG.md before releasing."; exit 1)
+	@echo "CHANGELOG.md contains release $(VERSION)."
 
 .PHONY: thirdpartycheck
 thirdpartycheck: UPGRADE=false
@@ -95,10 +107,30 @@ release-licenses: thirdpartycheck
 		--output-file THIRD_PARTY_LICENSES.txt
 	@echo "Created dist/THIRD_PARTY_LICENSES.txt."
 
+.PHONY: release-upload
+release-upload:
+	@echo ""
+	@printf "Upload Python packages to TestPyPI, PyPI, or skip? [test/pypi/skip] "; \
+	read -r REPO; \
+	if [ "$$REPO" = "test" ]; then \
+		uv run twine upload --repository testpypi dist/*.whl dist/*.tar.gz; \
+	elif [ "$$REPO" = "pypi" ]; then \
+		uv run twine upload dist/*.whl dist/*.tar.gz; \
+	elif [ "$$REPO" = "skip" ]; then \
+		echo "Upload skipped."; \
+	else \
+		echo "Invalid choice. Aborting."; exit 1; \
+	fi
+
 .PHONY: release
-# build-package clears dist, so the license file has to be created afterwards.
-release: release-checklist release-changelog thirdpartycheck build-package release-licenses
-	@echo "Release checks and artifacts completed. Tagging and uploading remain manual."
+release: release-checklist release-changelog release-licenses docs build-package release-artefacts release-upload
+	@echo ""
+	@echo "Release process complete!"
+
+.PHONY: release-artefacts
+release-artefacts: docs build-package release-licenses
+	@echo "Creating release archive $(RELEASE_ARCHIVE)..."
+	uv run python scripts/create_release_archive.py --version "$(VERSION)" --docs-dir docs/sphinx/_build/html
 
 .PHONY: docs
 docs: setup-venv

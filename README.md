@@ -132,8 +132,9 @@ dcm.write(
 
 ## Releases
 
-DCMI uses `setuptools-scm`. See [the release checklist](docs/prj/release_checklist.md)
-for the manual tag and changelog process.
+The version is defined in `pyproject.toml`. See the
+[release checklist](https://github.com/olympus-tools/DCMI/blob/master/docs/prj/release_checklist.md)
+for the release process.
 
 ## Get in touch with us
 
