@@ -440,6 +440,9 @@ class DCMI:
         ):
             return ""
 
+        if re.search(r"\s", name):
+            raise ValueError(f"The parameter name '{name}' contains spaces.")
+
         value = parameter.value
         dimensions = ""
         units: list[str] = []
@@ -517,16 +520,21 @@ class DCMI:
     @staticmethod
     @typechecked
     def _dcm_text_str(title: str, text: str | None) -> list[str]:
-        """Format an optional text such as a description or unit.
+        """Format a text such as a description or unit.
+
+        Quotes and line breaks cannot be represented in DCM files. They are replaced
+        by apostrophes and spaces.
 
         Args:
             title (str): DCM keyword, for example `LANGNAME`.
-            text (str | None): Text to write.
+            text (str | None): Text to write. None is written as an empty text,
+                because the line is mandatory in format 2.x.
 
         Returns:
-            list[str]: The formatted line, or an empty list if there is no text.
+            list[str]: The formatted line.
         """
-        return [] if text is None else [f'\t{title} "{text}"']
+        text = " ".join((text or "").splitlines()).replace('"', "'")
+        return [f'\t{title} "{text}"']
 
     @staticmethod
     @typechecked

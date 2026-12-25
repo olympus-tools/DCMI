@@ -114,8 +114,9 @@ dcm.write(
 An invalid parameter raises a `ValueError`, and an existing file stays unchanged. If
 the file cannot be written, DCMI raises an `OSError`.
 
-Files are written in DCM format 2.0. `NaN` and infinite values raise a `ValueError`,
-because the format does not support them.
+Files are written in DCM format 2.0. Missing descriptions and units are written as
+empty texts, and quotes in them are replaced by apostrophes. `NaN` and infinite values
+raise a `ValueError`, because the format does not support them.
 
 ## Supported Keywords
 

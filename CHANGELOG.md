@@ -34,8 +34,8 @@ and the project follows [Semantic Versioning](https://semver.org/).
 - Reading: keywords in comments and other sections are ignored, and files encoded
   as Windows-1252 are supported.
 - Writing: dictionaries returned when reading are accepted, maps include their
-  y-axis, texts use `TEXT` and `ST_TX`, and missing fields are omitted instead of
-  written as `None`.
+  y-axis, texts use `TEXT` and `ST_TX`, and missing texts are empty instead of
+  `None`.
 - Reading: axis names with a module, as written by ASCET, are supported.
 - Writing: an existing file stays unchanged if a parameter is invalid.
 - `DCMI` can be created without a file.

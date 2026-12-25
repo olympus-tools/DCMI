@@ -375,9 +375,11 @@ def _write_and_read(tmp_path: Path, content: str) -> tuple[DCMI, DCMI, str]:
         'GRUPPENKENNFELD a 3 2\n LANGNAME "text"\n EINHEIT_X "s"\n EINHEIT_Y "K"\n'
         ' EINHEIT_W "m"\n* SSTX ax\n* SSTY ay\n ST/X 1 2 3\n'
         " ST/Y 10\n WERT 1 2 3\n ST/Y 20\n WERT 4 5 6\nEND\n",
-        'FESTWERT a\n TEXT "on state"\nEND\n',
-        'FESTWERTEBLOCK a 3\n TEXT "on state" "2"\n WERT 3\nEND\n',
-        'STUETZSTELLENVERTEILUNG a 2\n ST_TX/X "on state" "off"\nEND\n',
+        'FESTWERT a\n LANGNAME "text"\n EINHEIT_W "m"\n TEXT "on state"\nEND\n',
+        'FESTWERTEBLOCK a 3\n LANGNAME "text"\n EINHEIT_W "m"\n'
+        ' TEXT "on state" "2"\n WERT 3\nEND\n',
+        'STUETZSTELLENVERTEILUNG a 2\n LANGNAME "text"\n EINHEIT_X "s"\n'
+        ' ST_TX/X "on state" "off"\nEND\n',
     ],
     ids=[
         "scalar",
@@ -514,16 +516,17 @@ def test_write_map_format(tmp_path: Path):
     ]
 
 
-def test_write_omits_missing_fields(tmp_path: Path):
-    """Missing descriptions, units, and dimensions are not written as `None`.
+def test_write_missing_texts_as_empty(tmp_path: Path):
+    """Missing descriptions and units are written as empty mandatory lines.
 
     Args:
         tmp_path (Path): Temporary directory.
     """
-    original, written, text = _write_and_read(tmp_path, "FESTWERT a\n WERT 1\nEND\n")
+    _, written, text = _write_and_read(tmp_path, "FESTWERT a\n WERT 1\nEND\n")
 
-    assert "None" not in text
-    assert written.parameter == original.parameter
+    assert 'FESTWERT a\n\tLANGNAME ""\n\tEINHEIT_W ""\n\tWERT 1\nEND\n' in text
+    assert written.parameter["a"]["description"] == ""
+    assert written.parameter["a"]["unit"] == ""
 
 
 def test_write_skips_only_static_axes(tmp_path: Path):
@@ -601,3 +604,23 @@ def test_write_matrix_rows_in_one_line(tmp_path: Path):
     )
 
     assert "\tWERT 1 2 3 4 5 6 7\n\tWERT 8 9 10 11 12 13 14\n" in text
+
+
+def test_write_replaces_quotes_in_description(tmp_path: Path):
+    """Quotes and line breaks in descriptions do not break the file.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    output_path = tmp_path / "output.dcm"
+    dcm = DCMI()
+    dcm.parameter["a"] = {
+        "dcm_keyword": "FESTWERT",
+        "value": 1,
+        "description": 'first "line"\nEND',
+    }
+
+    dcm.write(output_path=output_path, meta_data=META_DATA)
+
+    parameter = DCMI(file_path=output_path).parameter
+    assert parameter["a"]["description"] == "first 'line' END"
