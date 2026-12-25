@@ -152,11 +152,11 @@ The public class `DCMI` in `dcmi/core/dcmi.py` reads and writes DCM files. The
 
 ### 3.2 Where to Make Changes?
 
-- **Changing how files are read?** → `_load` and `_parse_mixed_values`
+- **Changing how files are read?** → `_load` and `_parse_parameter`
 - **Changing how files are written?** → `write`, `_dcm_array1d_str`, and
   `_dcm_array2d_str`
-- **Supporting another DCM keyword?** → `keywords` in `_load` and the `match`
-  statement in `write`
+- **Supporting another DCM keyword?** → `_KEYWORDS`, `_parse_parameter`, and
+  the `match` statement in `write`
 
 ---
 

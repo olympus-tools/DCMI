@@ -217,6 +217,20 @@ def test_load_supports_encoding(tmp_path: Path, encoding: str):
     assert parameter["a"]["unit"] == "°C"
 
 
+def test_load_text_without_space(tmp_path: Path):
+    """Texts are read even if there is no space after the keyword.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    parameter = _read(
+        tmp_path, 'FESTWERT a\n LANGNAME"text"\n EINHEIT_W"m"\n WERT 1\nEND\n'
+    ).parameter
+
+    assert parameter["a"]["description"] == "text"
+    assert parameter["a"]["unit"] == "m"
+
+
 def test_load_missing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     """A missing file results in no parameters and a message.
 
