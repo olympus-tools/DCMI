@@ -1,5 +1,5 @@
 name: 'Setup DCMI Environment'
-description: 'Set up a selected Python version and the DCMI uv environment'
+description: 'Set up the requested Python version and the DCMI environment'
 inputs:
   python-version:
     description: 'Python version to use'
@@ -26,15 +26,11 @@ runs:
         echo "::notice title=Python::$(python --version 2>&1)."
         echo "::endgroup::"
 
-    - name: Install uv
-      shell: bash
-      run: |
-        pipx install uv==0.13.8
-
-    - name: Set up virtual environment
+    - name: Setup virtual environment
       shell: bash
       run: |
         echo "::group::DCMI environment setup"
+        pipx install uv
         if [ "${{ inputs.locked }}" = "true" ]; then
           echo "UPGRADE=false" >> "$GITHUB_ENV"
           echo "LOCKED=true" >> "$GITHUB_ENV"

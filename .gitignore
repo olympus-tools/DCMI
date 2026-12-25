@@ -2,12 +2,10 @@
 examples/output/*
 dist/*
 logs/*
-dist/*
 build/*
-docs/_build/*
+docs/sphinx/_build/*
 
 # python
-**/.venv/*
 **/env/
 *.env/
 **/__pycache__/*
@@ -16,12 +14,14 @@ docs/_build/*
 dcmi/core/version.py
 *.pyc
 *.pyo
+.python-version
 
 # coverage
 .coverage
 .coverage.*
 htmlcov/
+cov_annotate/
 
 # others
-
-# exceptions
+*.log
+*.spec

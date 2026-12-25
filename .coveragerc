@@ -1,0 +1,22 @@
+[run]
+branch = True
+source = dcmi
+omit =
+    */__init__.py
+
+[report]
+# Most modules are not imported by the tests yet and would be left out otherwise.
+include_namespace_packages = True
+exclude_lines =
+    pragma: no cover
+    def __repr__
+    if self\.debug
+    raise AssertionError
+    raise NotImplementedError
+    if 0:
+    if __name__ == .__main__.:
+precision = 2
+show_missing = True
+
+[html]
+directory = htmlcov

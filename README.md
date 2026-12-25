@@ -31,8 +31,7 @@ make test-coverage
 make build-package
 ```
 
-`make clean` removes generated files after confirmation. CI uses
-`make clean CLEAN_CONFIRM=true`.
+`make clean` removes generated files.
 
 ## Releases
 

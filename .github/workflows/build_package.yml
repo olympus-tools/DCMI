@@ -10,14 +10,10 @@ on:
 
 jobs:
   build-package:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
-        include:
-          - python-version: '3.13.7'
-            os: ubuntu-24.04
-          - python-version: '3.14'
-            os: ubuntu-latest
+        python-version: ['3.13.7', '3.14']
 
     steps:
       - name: Checkout repository

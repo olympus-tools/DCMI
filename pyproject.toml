@@ -52,7 +52,6 @@ dev = [
     "pyright>=1.1.414",
     "build>=1.6.1",
     "twine>=7.0.0",
-    "gitpython>=3.2.1",
     "pip-licenses>=6.0.2",
     "dcmi[test]",
 ]
@@ -60,6 +59,10 @@ docs = []
 release = [
     "dcmi[dev]",
     "dcmi[docs]",
+]
+
+debug = [
+    "debugpy>=1.8.22",
 ]
 
 [project.urls]

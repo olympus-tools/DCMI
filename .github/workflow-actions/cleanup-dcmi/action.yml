@@ -6,4 +6,4 @@ runs:
     - name: Clean up
       shell: bash
       run: |
-        make clean CLEAN_CONFIRM=true
+        make clean

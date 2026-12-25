@@ -10,7 +10,7 @@ on:
 
 jobs:
   check-dependencies:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
@@ -29,10 +29,13 @@ jobs:
         run: |
           if ! git diff --quiet -- uv.lock || test -n "$(git ls-files --others --exclude-standard -- uv.lock)"; then
             echo "::error title=uv.lock check::uv sync changed uv.lock. Commit the updated lockfile."
+            echo "::group::uv.lock changes"
             git status --short -- uv.lock
             git diff -- uv.lock
+            echo "::endgroup::"
             exit 1
           fi
+          echo "::notice title=uv.lock check::uv.lock is unchanged."
 
       - name: Check third-party licenses
         run: make thirdpartycheck
