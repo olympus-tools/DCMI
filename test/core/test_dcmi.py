@@ -409,3 +409,19 @@ def test_write_omits_missing_fields(tmp_path: Path):
 
     assert "None" not in text
     assert written.parameter == original.parameter
+
+
+def test_write_skips_only_static_axes(tmp_path: Path):
+    """Static axes are not written separately, other parameters always are.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    _, _, text = _write_and_read(
+        tmp_path,
+        "KENNLINIE a 1\n ST/X 1\n WERT 2\nEND\n"
+        "FESTWERT b_static_breakpoints_1\n WERT 1\nEND\n",
+    )
+
+    assert "STUETZSTELLENVERTEILUNG" not in text
+    assert "FESTWERT b_static_breakpoints_1" in text

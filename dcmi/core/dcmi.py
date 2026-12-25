@@ -34,7 +34,6 @@ limitations under the License:
 import re
 import shlex
 from datetime import datetime
-from io import StringIO
 from itertools import groupby
 from pathlib import Path
 from types import SimpleNamespace
@@ -42,6 +41,15 @@ from typing import Any
 
 from dcmi.utils.decorators import typechecked_dev as typechecked
 
+_FIELDS = (
+    "dcm_keyword",
+    "description",
+    "unit",
+    "value",
+    "name_breakpoints_1",
+    "name_breakpoints_2",
+)
+_STATIC_AXIS_SUFFIXES = ("_static_breakpoints_1", "_static_breakpoints_2")
 _MAP_KEYWORDS = ("KENNFELD", "FESTKENNFELD", "GRUPPENKENNFELD")
 _GROUP_KEYWORDS = ("GRUPPENKENNLINIE", "GRUPPENKENNFELD")
 _KEYWORDS = (
@@ -336,207 +344,16 @@ class DCMI:
             ]
             metadata_str = "\n".join(metadata_str)
 
-            fields = (
-                "dcm_keyword",
-                "description",
-                "unit",
-                "value",
-                "name_breakpoints_1",
-                "name_breakpoints_2",
-            )
             parameters = {
-                name: SimpleNamespace(**{**dict.fromkeys(fields), **parameter})
+                name: SimpleNamespace(**{**dict.fromkeys(_FIELDS), **parameter})
                 if isinstance(parameter, dict)
                 else parameter
                 for name, parameter in self.parameter.items()
             }
 
-            with StringIO() as file:
-                file.write(metadata_str)
-
-                for parameter_name, parameter_value in parameters.items():
-                    parameter_keyword = DCMI._eval_dcm_keyword(
-                        parameter_name=parameter_name,
-                        parameter_value=parameter_value,
-                    )
-
-                    param_str = []
-                    dim_str = None
-                    unit_str: list[str] = []
-                    axisname_str: list[str] = []
-                    value_str: list[str] = []
-
-                    match parameter_keyword:
-                        case "FESTWERT":
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
-                            )
-                            if isinstance(parameter_value.value, str):
-                                value_str.append(f'\tTEXT\t"{parameter_value.value}"')
-                            else:
-                                value_str.append(f"\tWERT\t{parameter_value.value!s}")
-                        case "TEXTSTRING":
-                            value_str.append(f'\tTEXT\t"{parameter_value.value}"')
-                        case "FESTWERTEBLOCK":
-                            if not parameter_value.value or not isinstance(
-                                parameter_value.value[0], list
-                            ):
-                                dim_str = f"{len(parameter_value.value)}"
-                                unit_str.extend(
-                                    DCMI._dcm_text_str(
-                                        "EINHEIT_W", parameter_value.unit
-                                    )
-                                )
-                                value_str.extend(
-                                    DCMI._dcm_array1d_str("WERT", parameter_value.value)
-                                )
-                            else:
-                                dim_str = f"{len(parameter_value.value)} @ {len(parameter_value.value[0])}"
-                                unit_str.extend(
-                                    DCMI._dcm_text_str(
-                                        "EINHEIT_W", parameter_value.unit
-                                    )
-                                )
-                                value_block = DCMI._dcm_array2d_str(
-                                    "WERT", DCMI._transpose(parameter_value.value)
-                                )
-                                for block in value_block:
-                                    value_str.extend(block)
-                        case "FESTKENNLINIE" | "KENNLINIE":
-                            dim_str = f"{len(parameter_value.value)}"
-                            breakpoints_1 = parameters[
-                                parameter_value.name_breakpoints_1
-                            ]
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_X", breakpoints_1.unit)
-                            )
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
-                            )
-                            value_str.extend(
-                                DCMI._dcm_array1d_str("ST/X", breakpoints_1.value)
-                            )
-                            value_str.extend(
-                                DCMI._dcm_array1d_str("WERT", parameter_value.value)
-                            )
-                        case "FESTKENNFELD" | "KENNFELD":
-                            breakpoints_1 = parameters[
-                                parameter_value.name_breakpoints_1
-                            ]
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_X", breakpoints_1.unit)
-                            )
-                            breakpoints_2 = parameters[
-                                parameter_value.name_breakpoints_2
-                            ]
-                            dim_str = (
-                                f"{len(breakpoints_1.value)} {len(breakpoints_2.value)}"
-                            )
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_Y", breakpoints_2.unit)
-                            )
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
-                            )
-                            value_str.extend(
-                                DCMI._dcm_array1d_str("ST/X", breakpoints_1.value)
-                            )
-                            value_str.extend(
-                                DCMI._dcm_map_str(
-                                    breakpoints_2.value, parameter_value.value
-                                )
-                            )
-                        case "GRUPPENKENNLINIE":
-                            dim_str = f"{len(parameter_value.value)}"
-                            breakpoints_1 = parameters[
-                                parameter_value.name_breakpoints_1
-                            ]
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_X", breakpoints_1.unit)
-                            )
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
-                            )
-                            axisname_str.append(
-                                f"* SSTX {parameter_value.name_breakpoints_1}"
-                            )
-                            value_str.extend(
-                                DCMI._dcm_array1d_str("ST/X", breakpoints_1.value)
-                            )
-                            value_str.extend(
-                                DCMI._dcm_array1d_str("WERT", parameter_value.value)
-                            )
-                        case "GRUPPENKENNFELD":
-                            breakpoints_1 = parameters[
-                                parameter_value.name_breakpoints_1
-                            ]
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_X", breakpoints_1.unit)
-                            )
-                            breakpoints_2 = parameters[
-                                parameter_value.name_breakpoints_2
-                            ]
-                            dim_str = (
-                                f"{len(breakpoints_1.value)} {len(breakpoints_2.value)}"
-                            )
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_Y", breakpoints_2.unit)
-                            )
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
-                            )
-                            axisname_str.append(
-                                f"* SSTX {parameter_value.name_breakpoints_1}"
-                            )
-                            axisname_str.append(
-                                f"* SSTY {parameter_value.name_breakpoints_2}"
-                            )
-                            value_str.extend(
-                                DCMI._dcm_array1d_str("ST/X", breakpoints_1.value)
-                            )
-                            value_str.extend(
-                                DCMI._dcm_map_str(
-                                    breakpoints_2.value, parameter_value.value
-                                )
-                            )
-                        case "STUETZSTELLENVERTEILUNG":
-                            if parameter_name.endswith(
-                                ("_static_breakpoints_1", "_static_breakpoints_2")
-                            ):
-                                # this parameters are static and not only defined via dcm inport
-                                # see definition of "FESTKENNLINIE", "KENNLINIE", "FESTKENNFELD", "KENNFELD"
-                                continue
-                            dim_str = f"{len(parameter_value.value)}"
-                            unit_str.extend(
-                                DCMI._dcm_text_str("EINHEIT_X", parameter_value.unit)
-                            )
-                            value_str.extend(
-                                DCMI._dcm_array1d_str("ST/X", parameter_value.value)
-                            )
-                        case _:
-                            raise ValueError(
-                                f"Parameter '{parameter_name}' has no supported DCM "
-                                f"keyword: {parameter_keyword}"
-                            )
-
-                    header = f"{parameter_keyword} {parameter_name}"
-                    param_str.append(
-                        header if dim_str is None else f"{header} {dim_str}"
-                    )
-                    param_str.extend(
-                        DCMI._dcm_text_str("LANGNAME", parameter_value.description)
-                    )
-                    param_str.extend(unit_str)
-                    param_str.extend(axisname_str)
-                    param_str.extend(value_str)
-                    param_str.append("")
-                    param_str = "\n".join(param_str)
-
-                    file.write(param_str)
-                    file.write("END\n\n")
-
-                content = file.getvalue()
-
+            content = metadata_str + "".join(
+                DCMI._format_parameter(name, parameters) for name in parameters
+            )
             output_path.write_text(content, encoding=encoding_type)
 
         except OSError as e:
@@ -553,6 +370,84 @@ class DCMI:
         except Exception as e:
             error_msg = f"An unexpected error occurred while writing the DCM file '{output_path}': {e}"
             print(error_msg)
+
+    @staticmethod
+    @typechecked
+    def _format_parameter(name: str, parameters: dict[str, Any]) -> str:
+        """Format one parameter, from its keyword to `END`.
+
+        Args:
+            name (str): Name of the parameter.
+            parameters (dict[str, Any]): All parameters, used to look up the axes.
+
+        Returns:
+            str: Text of the parameter. Empty for static axes, because they are
+                written as part of their curve or map.
+        """
+        parameter = parameters[name]
+        keyword = getattr(parameter, "dcm_keyword", None)
+        if keyword not in _KEYWORDS:
+            raise ValueError(
+                f"Parameter '{name}' has no supported DCM keyword: {keyword}"
+            )
+        if keyword == "STUETZSTELLENVERTEILUNG" and name.endswith(
+            _STATIC_AXIS_SUFFIXES
+        ):
+            return ""
+
+        value = parameter.value
+        dimensions = ""
+        units: list[str] = []
+        axis_names: list[str] = []
+        lines: list[str] = []
+
+        if keyword not in ("TEXTSTRING", "STUETZSTELLENVERTEILUNG"):
+            units = DCMI._dcm_text_str("EINHEIT_W", parameter.unit)
+
+        if keyword in ("FESTWERT", "TEXTSTRING"):
+            is_text = keyword == "TEXTSTRING" or isinstance(value, str)
+            lines = [f'\tTEXT\t"{value}"' if is_text else f"\tWERT\t{value!s}"]
+        elif keyword == "STUETZSTELLENVERTEILUNG":
+            dimensions = f" {len(value)}"
+            units = DCMI._dcm_text_str("EINHEIT_X", parameter.unit)
+            lines = DCMI._dcm_array1d_str("ST/X", value)
+        elif keyword == "FESTWERTEBLOCK":
+            if value and isinstance(value[0], list):
+                dimensions = f" {len(value)} @ {len(value[0])}"
+                for row in DCMI._dcm_array2d_str("WERT", DCMI._transpose(value)):
+                    lines.extend(row)
+            else:
+                dimensions = f" {len(value)}"
+                lines = DCMI._dcm_array1d_str("WERT", value)
+        else:
+            axis_x = parameters[parameter.name_breakpoints_1]
+            axis_units = DCMI._dcm_text_str("EINHEIT_X", axis_x.unit)
+            lines = DCMI._dcm_array1d_str("ST/X", axis_x.value)
+            if keyword in _MAP_KEYWORDS:
+                axis_y = parameters[parameter.name_breakpoints_2]
+                axis_units += DCMI._dcm_text_str("EINHEIT_Y", axis_y.unit)
+                dimensions = f" {len(axis_x.value)} {len(axis_y.value)}"
+                lines += DCMI._dcm_map_str(axis_y.value, value)
+            else:
+                dimensions = f" {len(value)}"
+                lines += DCMI._dcm_array1d_str("WERT", value)
+            units = axis_units + units
+
+            if keyword in _GROUP_KEYWORDS:
+                axis_names = [f"* SSTX {parameter.name_breakpoints_1}"]
+                if keyword in _MAP_KEYWORDS:
+                    axis_names.append(f"* SSTY {parameter.name_breakpoints_2}")
+
+        return "\n".join(
+            [
+                f"{keyword} {name}{dimensions}",
+                *DCMI._dcm_text_str("LANGNAME", parameter.description),
+                *units,
+                *axis_names,
+                *lines,
+                "END\n\n",
+            ]
+        )
 
     @staticmethod
     @typechecked
@@ -656,33 +551,3 @@ class DCMI:
             lines.extend(DCMI._dcm_array1d_str("ST/Y", [breakpoint_2]))
             lines.extend(row)
         return lines
-
-    @staticmethod
-    @typechecked
-    def _eval_dcm_keyword(
-        parameter_name: str,
-        parameter_value: Any,
-    ) -> str | None:
-        """Evaluates the DCM keyword from a ParameterElement object.
-
-        Args:
-            parameter_name (str): The name of the parameter.
-            parameter_value (Any): The Pydantic object containing parameter
-                metadata.
-
-        Returns:
-            str | None: The DCM keyword if found, otherwise None.
-        """
-        try:
-            keyword = None
-
-            if hasattr(parameter_value, "dcm_keyword"):
-                keyword = parameter_value.dcm_keyword
-
-            return keyword
-
-        except Exception as e:
-            print(
-                f"Failed to evaluate DCM keyword of parameter {parameter_name}: {e}",
-            )
-            return None
