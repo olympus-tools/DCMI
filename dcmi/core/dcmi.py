@@ -444,7 +444,9 @@ class DCMI:
 
                     match parameter_keyword:
                         case "FESTWERT":
-                            unit_str.append(f'\tEINHEIT_W "{parameter_value.unit}"')
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
+                            )
                             value_str.append(f"\tWERT\t{parameter_value.value!s}")
                         case "TEXTSTRING":
                             value_str.append(f'\tTEXT\t"{parameter_value.value}"')
@@ -453,13 +455,21 @@ class DCMI:
                                 parameter_value.value[0], list
                             ):
                                 dim_str = f"{len(parameter_value.value)}"
-                                unit_str.append(f'\tEINHEIT_W "{parameter_value.unit}"')
+                                unit_str.extend(
+                                    DCMI._dcm_text_str(
+                                        "EINHEIT_W", parameter_value.unit
+                                    )
+                                )
                                 value_str.extend(
                                     DCMI._dcm_array1d_str("WERT", parameter_value.value)
                                 )
                             else:
                                 dim_str = f"{len(parameter_value.value)} @ {len(parameter_value.value[0])}"
-                                unit_str.append(f'\tEINHEIT_W "{parameter_value.unit}"')
+                                unit_str.extend(
+                                    DCMI._dcm_text_str(
+                                        "EINHEIT_W", parameter_value.unit
+                                    )
+                                )
                                 value_block = DCMI._dcm_array2d_str(
                                     "WERT", DCMI._transpose(parameter_value.value)
                                 )
@@ -470,8 +480,12 @@ class DCMI:
                             breakpoints_1 = parameters[
                                 parameter_value.name_breakpoints_1
                             ]
-                            unit_str.append(f'\tEINHEIT_X "{breakpoints_1.unit}"')
-                            unit_str.append(f'\tEINHEIT_W "{parameter_value.unit}"')
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_X", breakpoints_1.unit)
+                            )
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
+                            )
                             value_str.extend(
                                 DCMI._dcm_array1d_str("ST/X", breakpoints_1.value)
                             )
@@ -482,15 +496,21 @@ class DCMI:
                             breakpoints_1 = parameters[
                                 parameter_value.name_breakpoints_1
                             ]
-                            unit_str.append(f'\tEINHEIT_X "{breakpoints_1.unit}"')
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_X", breakpoints_1.unit)
+                            )
                             breakpoints_2 = parameters[
                                 parameter_value.name_breakpoints_2
                             ]
                             dim_str = (
                                 f"{len(breakpoints_1.value)} {len(breakpoints_2.value)}"
                             )
-                            unit_str.append(f'\tEINHEIT_Y "{breakpoints_2.unit}"')
-                            unit_str.append(f'\tEINHEIT_W "{parameter_value.unit}"')
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_Y", breakpoints_2.unit)
+                            )
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
+                            )
                             value_str.extend(
                                 DCMI._dcm_array1d_str("ST/X", breakpoints_1.value)
                             )
@@ -504,8 +524,12 @@ class DCMI:
                             breakpoints_1 = parameters[
                                 parameter_value.name_breakpoints_1
                             ]
-                            unit_str.append(f'\tEINHEIT_X "{breakpoints_1.unit}"')
-                            unit_str.append(f'\tEINHEIT_W "{parameter_value.unit}"')
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_X", breakpoints_1.unit)
+                            )
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
+                            )
                             axisname_str.append(
                                 f"* SSTX {parameter_value.name_breakpoints_1}"
                             )
@@ -519,15 +543,21 @@ class DCMI:
                             breakpoints_1 = parameters[
                                 parameter_value.name_breakpoints_1
                             ]
-                            unit_str.append(f'\tEINHEIT_X "{breakpoints_1.unit}"')
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_X", breakpoints_1.unit)
+                            )
                             breakpoints_2 = parameters[
                                 parameter_value.name_breakpoints_2
                             ]
                             dim_str = (
                                 f"{len(breakpoints_1.value)} {len(breakpoints_2.value)}"
                             )
-                            unit_str.append(f'\tEINHEIT_Y "{breakpoints_2.unit}"')
-                            unit_str.append(f'\tEINHEIT_W "{parameter_value.unit}"')
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_Y", breakpoints_2.unit)
+                            )
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_W", parameter_value.unit)
+                            )
                             axisname_str.append(
                                 f"* SSTX {parameter_value.name_breakpoints_1}"
                             )
@@ -550,7 +580,9 @@ class DCMI:
                                 # see definition of "FESTKENNLINIE", "KENNLINIE", "FESTKENNFELD", "KENNFELD"
                                 continue
                             dim_str = f"{len(parameter_value.value)}"
-                            unit_str.append(f'\tEINHEIT_X "{parameter_value.unit}"')
+                            unit_str.extend(
+                                DCMI._dcm_text_str("EINHEIT_X", parameter_value.unit)
+                            )
                             value_str.extend(
                                 DCMI._dcm_array1d_str("ST/X", parameter_value.value)
                             )
@@ -560,11 +592,12 @@ class DCMI:
                                 f"keyword: {parameter_keyword}"
                             )
 
+                    header = f"{parameter_keyword} {parameter_name}"
+                    param_str.append(
+                        header if dim_str is None else f"{header} {dim_str}"
+                    )
                     param_str.extend(
-                        [
-                            f"{parameter_keyword} {parameter_name} {dim_str}",
-                            f'\tLANGNAME "{parameter_value.description}"',
-                        ]
+                        DCMI._dcm_text_str("LANGNAME", parameter_value.description)
                     )
                     param_str.extend(unit_str)
                     param_str.extend(axisname_str)
@@ -593,6 +626,20 @@ class DCMI:
         except Exception as e:
             error_msg = f"An unexpected error occurred while writing the DCM file '{output_path}': {e}"
             print(error_msg)
+
+    @staticmethod
+    @typechecked
+    def _dcm_text_str(title: str, text: str | None) -> list[str]:
+        """Format an optional text such as a description or unit.
+
+        Args:
+            title (str): DCM keyword, for example `LANGNAME`.
+            text (str | None): Text to write.
+
+        Returns:
+            list[str]: The formatted line, or an empty list if there is no text.
+        """
+        return [] if text is None else [f'\t{title} "{text}"']
 
     @staticmethod
     @typechecked

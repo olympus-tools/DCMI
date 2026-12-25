@@ -377,3 +377,15 @@ def test_write_map_format(tmp_path: Path):
         "ST/Y 20.0",
         "WERT 4.0 5.0 6.0",
     ]
+
+
+def test_write_omits_missing_fields(tmp_path: Path):
+    """Missing descriptions, units, and dimensions are not written as `None`.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    original, written, text = _write_and_read(tmp_path, "FESTWERT a\n WERT 1\nEND\n")
+
+    assert "None" not in text
+    assert written.parameter == original.parameter
