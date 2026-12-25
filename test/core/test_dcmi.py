@@ -32,6 +32,7 @@ limitations under the License:
 """
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -232,3 +233,66 @@ def test_init_without_file():
     """Without a file, the object starts without parameters."""
     assert DCMI().parameter == {}
     assert DCMI(file_path=None).parameter == {}
+
+
+# TEST: write
+def _write_and_read(tmp_path: Path, content: str) -> tuple[DCMI, DCMI, str]:
+    """Read content, write it with DCMI, and read the result again.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        content (str): Content of the DCM file.
+
+    Returns:
+        tuple[DCMI, DCMI, str]: Original object, object read from the written file,
+            and the written text.
+    """
+    dcm = _read(tmp_path, content)
+    output_path = tmp_path / "output.dcm"
+    dcm.write(output_path=output_path, meta_data=META_DATA)
+    return dcm, DCMI(file_path=output_path), output_path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        'FESTWERT a\n LANGNAME "text"\n EINHEIT_W "m"\n WERT 1.5\nEND\n',
+        'TEXTSTRING a\n LANGNAME "text"\n TEXT "on state"\nEND\n',
+        'FESTWERTEBLOCK a 8\n LANGNAME "text"\n EINHEIT_W "m"\n'
+        " WERT 1 2 3 4 5 6\n WERT 7 8\nEND\n",
+        'KENNLINIE a 2\n LANGNAME "text"\n EINHEIT_X "s"\n EINHEIT_W "m"\n'
+        " ST/X 1 2\n WERT 3 4\nEND\n",
+        'STUETZSTELLENVERTEILUNG ax 2\n LANGNAME "text"\n EINHEIT_X "s"\n'
+        " ST/X 1 2\nEND\n"
+        'GRUPPENKENNLINIE a 2\n LANGNAME "text"\n EINHEIT_X "s"\n EINHEIT_W "m"\n'
+        "* SSTX ax\n ST/X 1 2\n WERT 3 4\nEND\n",
+    ],
+    ids=["scalar", "text", "block", "curve", "group_curve"],
+)
+def test_write_round_trip(tmp_path: Path, content: str):
+    """Parameters that were read can be written without changes.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        content (str): Content of the DCM file.
+    """
+    original, written, _ = _write_and_read(tmp_path, content)
+
+    assert original.parameter
+    assert written.parameter == original.parameter
+
+
+def test_write_supports_attributes(tmp_path: Path):
+    """Parameters can also be objects with attributes instead of dictionaries.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    dcm = DCMI()
+    dcm.parameter["a"] = SimpleNamespace(
+        dcm_keyword="FESTWERT", description="text", unit="m", value=1.5
+    )
+    dcm.write(output_path=tmp_path / "output.dcm", meta_data=META_DATA)
+
+    written = DCMI(file_path=tmp_path / "output.dcm").parameter
+    assert written["a"]["value"] == 1.5

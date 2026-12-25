@@ -101,15 +101,10 @@ is empty.
 
 ### Writing a DCM file
 
-`write` expects parameters whose fields are available as attributes, not the
-dictionaries returned when reading:
+`write` accepts the dictionaries returned when reading, or objects with the same
+fields as attributes:
 
 ```python
-from types import SimpleNamespace
-
-dcm.parameter = {
-    name: SimpleNamespace(**parameter) for name, parameter in dcm.parameter.items()
-}
 dcm.write(
     output_path=Path("output.dcm"),
     meta_data={"version": "0.1.0", "username": "your name"},

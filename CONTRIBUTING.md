@@ -71,9 +71,9 @@ make test-coverage
 ```
 
 Coverage is configured in `.coveragerc` with branch coverage for `dcmi`. There is
-no minimum coverage yet, because writing DCM files is not tested so
-far. CI runs the unit tests with the minimum and the newest supported Python
-version. See [AGENTS.md](AGENTS.md#testing) for the full testing conventions.
+no minimum coverage yet. CI runs the unit tests with the minimum and the newest
+supported Python version. See [AGENTS.md](AGENTS.md#testing) for the full testing
+conventions.
 
 **Where to place tests:**
 - Unit tests go in `test/` directory, mirroring the structure of `dcmi/`

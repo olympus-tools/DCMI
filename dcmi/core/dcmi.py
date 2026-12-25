@@ -35,6 +35,7 @@ import re
 import shlex
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from dcmi.utils.decorators import typechecked_dev as typechecked
@@ -410,10 +411,25 @@ class DCMI:
             ]
             metadata_str = "\n".join(metadata_str)
 
+            fields = (
+                "dcm_keyword",
+                "description",
+                "unit",
+                "value",
+                "name_breakpoints_1",
+                "name_breakpoints_2",
+            )
+            parameters = {
+                name: SimpleNamespace(**{**dict.fromkeys(fields), **parameter})
+                if isinstance(parameter, dict)
+                else parameter
+                for name, parameter in self.parameter.items()
+            }
+
             with open(output_path, "w", encoding=encoding_type) as file:
                 file.write(metadata_str)
 
-                for parameter_name, parameter_value in self.parameter.items():
+                for parameter_name, parameter_value in parameters.items():
                     parameter_keyword = DCMI._eval_dcm_keyword(
                         parameter_name=parameter_name,
                         parameter_value=parameter_value,
@@ -450,7 +466,7 @@ class DCMI:
                                     value_str.extend(block)
                         case "FESTKENNLINIE" | "KENNLINIE":
                             dim_str = f"{len(parameter_value.value)}"
-                            breakpoints_1 = self.parameter[
+                            breakpoints_1 = parameters[
                                 parameter_value.name_breakpoints_1
                             ]
                             unit_str.append(f'\tEINHEIT_X "{breakpoints_1.unit}"')
@@ -463,11 +479,11 @@ class DCMI:
                             )
                         case "FESTKENNFELD" | "KENNFELD":
                             dim_str = f"{len(parameter_value.value[0])} {len(parameter_value.value)}"
-                            breakpoints_1 = self.parameter[
+                            breakpoints_1 = parameters[
                                 parameter_value.name_breakpoints_1
                             ]
                             unit_str.append(f'\tEINHEIT_X "{breakpoints_1.unit}"')
-                            breakpoints_2 = self.parameter[
+                            breakpoints_2 = parameters[
                                 parameter_value.name_breakpoints_2
                             ]
                             unit_str.append(f'\tEINHEIT_Y "{breakpoints_2.unit}"')
@@ -482,7 +498,7 @@ class DCMI:
                                 value_str.extend(temp_value)
                         case "GRUPPENKENNLINIE":
                             dim_str = f"{len(parameter_value.value)}"
-                            breakpoints_1 = self.parameter[
+                            breakpoints_1 = parameters[
                                 parameter_value.name_breakpoints_1
                             ]
                             unit_str.append(f'\tEINHEIT_X "{breakpoints_1.unit}"')
@@ -498,11 +514,11 @@ class DCMI:
                             )
                         case "GRUPPENKENNFELD":
                             dim_str = f"{len(parameter_value.value[0])} {len(parameter_value.value)}"
-                            breakpoints_1 = self.parameter[
+                            breakpoints_1 = parameters[
                                 parameter_value.name_breakpoints_1
                             ]
                             unit_str.append(f'\tEINHEIT_X "{breakpoints_1.unit}"')
-                            breakpoints_2 = self.parameter[
+                            breakpoints_2 = parameters[
                                 parameter_value.name_breakpoints_2
                             ]
                             unit_str.append(f'\tEINHEIT_Y "{breakpoints_2.unit}"')
