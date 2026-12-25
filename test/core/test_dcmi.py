@@ -266,8 +266,29 @@ def _write_and_read(tmp_path: Path, content: str) -> tuple[DCMI, DCMI, str]:
         " ST/X 1 2\nEND\n"
         'GRUPPENKENNLINIE a 2\n LANGNAME "text"\n EINHEIT_X "s"\n EINHEIT_W "m"\n'
         "* SSTX ax\n ST/X 1 2\n WERT 3 4\nEND\n",
+        'FESTWERTEBLOCK a 3 @ 2\n LANGNAME "text"\n EINHEIT_W "m"\n'
+        " WERT 1 2 3\n WERT 4 5 6\nEND\n",
+        'KENNFELD a 3 2\n LANGNAME "text"\n EINHEIT_X "s"\n EINHEIT_Y "K"\n'
+        ' EINHEIT_W "m"\n ST/X 1 2 3\n'
+        " ST/Y 10\n WERT 1 2 3\n ST/Y 20\n WERT 4 5 6\nEND\n",
+        'STUETZSTELLENVERTEILUNG ax 3\n LANGNAME "x"\n EINHEIT_X "s"\n'
+        " ST/X 1 2 3\nEND\n"
+        'STUETZSTELLENVERTEILUNG ay 2\n LANGNAME "y"\n EINHEIT_X "K"\n'
+        " ST/X 10 20\nEND\n"
+        'GRUPPENKENNFELD a 3 2\n LANGNAME "text"\n EINHEIT_X "s"\n EINHEIT_Y "K"\n'
+        ' EINHEIT_W "m"\n* SSTX ax\n* SSTY ay\n ST/X 1 2 3\n'
+        " ST/Y 10\n WERT 1 2 3\n ST/Y 20\n WERT 4 5 6\nEND\n",
     ],
-    ids=["scalar", "text", "block", "curve", "group_curve"],
+    ids=[
+        "scalar",
+        "text",
+        "block",
+        "curve",
+        "group_curve",
+        "block_2d",
+        "map",
+        "group_map",
+    ],
 )
 def test_write_round_trip(tmp_path: Path, content: str):
     """Parameters that were read can be written without changes.
@@ -333,3 +354,26 @@ def test_write_invalid_parameter_keeps_existing_file(
 
     assert output_path.read_text(encoding="utf-8") == "existing"
     assert message in capsys.readouterr().out
+
+
+def test_write_map_format(tmp_path: Path):
+    """Maps are written with the x-size first and one block per y-breakpoint.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    _, _, text = _write_and_read(
+        tmp_path,
+        "KENNFELD a 3 2\n ST/X 1 2 3\n"
+        " ST/Y 10\n WERT 1 2 3\n ST/Y 20\n WERT 4 5 6\nEND\n",
+    )
+
+    lines = [line.strip() for line in text.splitlines()]
+    assert "KENNFELD a 3 2" in lines
+    start = lines.index("ST/X 1.0 2.0 3.0")
+    assert lines[start + 1 : start + 5] == [
+        "ST/Y 10.0",
+        "WERT 1.0 2.0 3.0",
+        "ST/Y 20.0",
+        "WERT 4.0 5.0 6.0",
+    ]

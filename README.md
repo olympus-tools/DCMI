@@ -111,12 +111,8 @@ dcm.write(
 )
 ```
 
-> [!WARNING]
-> Two-dimensional parameters are currently not written correctly: `KENNFELD`
-> and `FESTKENNFELD` are written without their y-axis. For `GRUPPENKENNFELD` and
-> two-dimensional `FESTWERTEBLOCK`, `write` expects `value[y][x]` instead of the
-> `value[x][y]` returned when reading. Errors while writing are printed, not
-> raised.
+Errors while writing are printed, not raised. An existing file stays unchanged if
+a parameter is invalid.
 
 ## Supported Keywords
 

@@ -449,7 +449,7 @@ class DCMI:
                         case "TEXTSTRING":
                             value_str.append(f'\tTEXT\t"{parameter_value.value}"')
                         case "FESTWERTEBLOCK":
-                            if len(parameter_value.value) > 0 and not isinstance(
+                            if not parameter_value.value or not isinstance(
                                 parameter_value.value[0], list
                             ):
                                 dim_str = f"{len(parameter_value.value)}"
@@ -458,10 +458,10 @@ class DCMI:
                                     DCMI._dcm_array1d_str("WERT", parameter_value.value)
                                 )
                             else:
-                                dim_str = f"{len(parameter_value.value[0])} @ {len(parameter_value.value)}"
+                                dim_str = f"{len(parameter_value.value)} @ {len(parameter_value.value[0])}"
                                 unit_str.append(f'\tEINHEIT_W "{parameter_value.unit}"')
                                 value_block = DCMI._dcm_array2d_str(
-                                    "WERT", parameter_value.value
+                                    "WERT", DCMI._transpose(parameter_value.value)
                                 )
                                 for block in value_block:
                                     value_str.extend(block)
@@ -479,7 +479,6 @@ class DCMI:
                                 DCMI._dcm_array1d_str("WERT", parameter_value.value)
                             )
                         case "FESTKENNFELD" | "KENNFELD":
-                            dim_str = f"{len(parameter_value.value[0])} {len(parameter_value.value)}"
                             breakpoints_1 = parameters[
                                 parameter_value.name_breakpoints_1
                             ]
@@ -487,16 +486,19 @@ class DCMI:
                             breakpoints_2 = parameters[
                                 parameter_value.name_breakpoints_2
                             ]
+                            dim_str = (
+                                f"{len(breakpoints_1.value)} {len(breakpoints_2.value)}"
+                            )
                             unit_str.append(f'\tEINHEIT_Y "{breakpoints_2.unit}"')
                             unit_str.append(f'\tEINHEIT_W "{parameter_value.unit}"')
                             value_str.extend(
                                 DCMI._dcm_array1d_str("ST/X", breakpoints_1.value)
                             )
-                            temp_values = DCMI._dcm_array2d_str(
-                                "WERT", parameter_value.value
+                            value_str.extend(
+                                DCMI._dcm_map_str(
+                                    breakpoints_2.value, parameter_value.value
+                                )
                             )
-                            for temp_value in temp_values:
-                                value_str.extend(temp_value)
                         case "GRUPPENKENNLINIE":
                             dim_str = f"{len(parameter_value.value)}"
                             breakpoints_1 = parameters[
@@ -514,7 +516,6 @@ class DCMI:
                                 DCMI._dcm_array1d_str("WERT", parameter_value.value)
                             )
                         case "GRUPPENKENNFELD":
-                            dim_str = f"{len(parameter_value.value[0])} {len(parameter_value.value)}"
                             breakpoints_1 = parameters[
                                 parameter_value.name_breakpoints_1
                             ]
@@ -522,6 +523,9 @@ class DCMI:
                             breakpoints_2 = parameters[
                                 parameter_value.name_breakpoints_2
                             ]
+                            dim_str = (
+                                f"{len(breakpoints_1.value)} {len(breakpoints_2.value)}"
+                            )
                             unit_str.append(f'\tEINHEIT_Y "{breakpoints_2.unit}"')
                             unit_str.append(f'\tEINHEIT_W "{parameter_value.unit}"')
                             axisname_str.append(
@@ -533,14 +537,11 @@ class DCMI:
                             value_str.extend(
                                 DCMI._dcm_array1d_str("ST/X", breakpoints_1.value)
                             )
-                            tmp_values = DCMI._dcm_array2d_str(
-                                "WERT", parameter_value.value
+                            value_str.extend(
+                                DCMI._dcm_map_str(
+                                    breakpoints_2.value, parameter_value.value
+                                )
                             )
-                            for tmp_brkpt, tmp_value in zip(
-                                breakpoints_2.value, tmp_values
-                            ):
-                                value_str.append(f"\tST/Y\t{tmp_brkpt!s}")
-                                value_str.extend(tmp_value)
                         case "STUETZSTELLENVERTEILUNG":
                             if parameter_name.endswith(
                                 ("_static_breakpoints_1", "_static_breakpoints_2")
@@ -640,6 +641,44 @@ class DCMI:
             output_array.append(formatted_lines)
 
         return output_array
+
+    @staticmethod
+    @typechecked
+    def _transpose(
+        input_array: list[list[int | float | str]],
+    ) -> list[list[int | float | str]]:
+        """Swap `value[x][y]`, as used in `parameter`, and the row order of DCM files.
+
+        Args:
+            input_array (list[list[int | float | str]]): Two-dimensional list with
+                rows of equal length.
+
+        Returns:
+            list[list[int | float | str]]: Transposed list.
+        """
+        return [list(row) for row in zip(*input_array, strict=True)]
+
+    @staticmethod
+    @typechecked
+    def _dcm_map_str(
+        breakpoints_2: list[int | float | str],
+        value: list[list[int | float | str]],
+    ) -> list[str]:
+        """Format the values of a map, one block for each y-axis breakpoint.
+
+        Args:
+            breakpoints_2 (list[int | float | str]): Breakpoints of the y-axis.
+            value (list[list[int | float | str]]): Map values as `value[x][y]`.
+
+        Returns:
+            list[str]: Formatted `ST/Y` and `WERT` lines.
+        """
+        rows = DCMI._dcm_array2d_str("WERT", DCMI._transpose(value))
+        lines = []
+        for breakpoint_2, row in zip(breakpoints_2, rows, strict=True):
+            lines.extend(DCMI._dcm_array1d_str("ST/Y", [breakpoint_2]))
+            lines.extend(row)
+        return lines
 
     @staticmethod
     @typechecked

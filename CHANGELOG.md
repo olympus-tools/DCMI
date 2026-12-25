@@ -20,6 +20,8 @@ and the project follows [Semantic Versioning](https://semver.org/).
   archive instead of the `NOTICE` file.
 - The version is defined in `pyproject.toml` instead of being derived from Git
   tags.
+- `write` expects two-dimensional values as `value[x][y]`, the same order as
+  returned when reading, instead of `value[y][x]`.
 
 ## [0.1.0]
 
