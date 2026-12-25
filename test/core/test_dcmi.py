@@ -1,0 +1,184 @@
+r"""
+________________________________________________________________________
+|                                                                      |
+|               $$$$$$$\   $$$$$$\  $$\      $$\ $$$$$$\               |
+|               $$  __$$\ $$  __$$\ $$$\    $$$ |\_$$  _|              |
+|               $$ |  $$ |$$ /  \__|$$$$\  $$$$ |  $$ |                |
+|               $$ |  $$ |$$ |      $$\$$\$$ $$ |  $$ |                |
+|               $$ |  $$ |$$ |      $$ \$$$  $$ |  $$ |                |
+|               $$ |  $$ |$$ |  $$\ $$ |\$  /$$ |  $$ |                |
+|               $$$$$$$  |\$$$$$$  |$$ | \_/ $$ |$$$$$$\               |
+|               \_______/  \______/ \__|     \__|\______|              |
+|                                                                      |
+|                     DCMI (*.dcm file interface) (c)                  |
+|______________________________________________________________________|
+
+Copyright 2026 olympus-tools contributors. Third-party licenses are
+listed in THIRD_PARTY_LICENSES.txt, shipped with every release archive.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License:
+
+    https://github.com/olympus-tools/DCMI/blob/master/LICENSE
+"""
+
+from pathlib import Path
+
+import pytest
+
+from dcmi.core.dcmi import DCMI
+
+META_DATA = {"version": "1.0.0", "username": "tester"}
+
+
+def _read(tmp_path: Path, content: str) -> DCMI:
+    """Write content to a DCM file and read it.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        content (str): Content of the DCM file.
+
+    Returns:
+        DCMI: Object with the parsed parameters.
+    """
+    file_path = tmp_path / "input.dcm"
+    file_path.write_text(content, encoding="utf-8")
+    return DCMI(file_path=file_path)
+
+
+# TEST: _load
+@pytest.mark.parametrize(
+    "content, expected",
+    [
+        (
+            'FESTWERT a\n LANGNAME "text"\n EINHEIT_W "m"\n WERT 1.5\nEND\n',
+            {
+                "dcm_keyword": "FESTWERT",
+                "description": "text",
+                "unit": "m",
+                "value": 1.5,
+            },
+        ),
+        (
+            'TEXTSTRING a\n TEXT "on state"\nEND\n',
+            {"dcm_keyword": "TEXTSTRING", "description": None, "value": "on state"},
+        ),
+        (
+            "FESTWERTEBLOCK a 3\n WERT 1 2\n WERT 3\nEND\n",
+            {
+                "dcm_keyword": "FESTWERTEBLOCK",
+                "description": None,
+                "unit": None,
+                "value": [1.0, 2.0, 3.0],
+            },
+        ),
+        (
+            "FESTWERTEBLOCK a 3 @ 2\n WERT 1 2 3\n WERT 4 5 6\nEND\n",
+            {
+                "dcm_keyword": "FESTWERTEBLOCK",
+                "description": None,
+                "unit": None,
+                "value": [[1.0, 4.0], [2.0, 5.0], [3.0, 6.0]],
+            },
+        ),
+        (
+            'STUETZSTELLENVERTEILUNG a 2\n EINHEIT_X "s"\n ST/X 1 1.5D+01\nEND\n',
+            {
+                "dcm_keyword": "STUETZSTELLENVERTEILUNG",
+                "description": None,
+                "unit": "s",
+                "value": [1.0, 15.0],
+            },
+        ),
+        (
+            "GRUPPENKENNLINIE a 2\n* SSTX ax\n ST/X 1 2\n WERT 3 4\nEND\n",
+            {
+                "dcm_keyword": "GRUPPENKENNLINIE",
+                "description": None,
+                "unit": None,
+                "name_breakpoints_1": "ax",
+                "value": [3.0, 4.0],
+            },
+        ),
+        (
+            "GRUPPENKENNFELD a 3 2\n*SSTX ax\n*SSTY ay\n ST/X 1 2 3\n"
+            " ST/Y 10\n WERT 1 2 3\n ST/Y 20\n WERT 4 5 6\nEND\n",
+            {
+                "dcm_keyword": "GRUPPENKENNFELD",
+                "description": None,
+                "unit": None,
+                "name_breakpoints_1": "ax",
+                "name_breakpoints_2": "ay",
+                "value": [[1.0, 4.0], [2.0, 5.0], [3.0, 6.0]],
+            },
+        ),
+    ],
+)
+def test_load_single_parameter(tmp_path: Path, content: str, expected: dict):
+    """Each keyword is parsed into the documented dictionary.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        content (str): Content of the DCM file.
+        expected (dict): Expected entry of the parameter `a`.
+    """
+    assert _read(tmp_path, content).parameter == {"a": expected}
+
+
+@pytest.mark.parametrize("keyword", ["KENNLINIE", "FESTKENNLINIE"])
+def test_load_curve_adds_static_axis(tmp_path: Path, keyword: str):
+    """Curves with their own axis add the axis as a separate parameter.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        keyword (str): DCM keyword of the curve.
+    """
+    parameter = _read(
+        tmp_path,
+        f'{keyword} a 2\n EINHEIT_X "s"\n EINHEIT_W "m"\n ST/X 1 2\n WERT 3 4\nEND\n',
+    ).parameter
+
+    assert parameter["a"]["value"] == [3.0, 4.0]
+    assert parameter["a"]["unit"] == "m"
+    axis = parameter[parameter["a"]["name_breakpoints_1"]]
+    assert axis["value"] == [1.0, 2.0]
+    assert axis["unit"] == "s"
+
+
+@pytest.mark.parametrize("keyword", ["KENNFELD", "FESTKENNFELD"])
+def test_load_map_adds_static_axes(tmp_path: Path, keyword: str):
+    """Maps with their own axes add both axes and use the order `value[x][y]`.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        keyword (str): DCM keyword of the map.
+    """
+    parameter = _read(
+        tmp_path,
+        f"{keyword} a 3 2\n ST/X 1 2 3\n"
+        " ST/Y 10\n WERT 1 2 3\n ST/Y 20\n WERT 4 5 6\nEND\n",
+    ).parameter
+
+    assert parameter["a"]["value"] == [[1.0, 4.0], [2.0, 5.0], [3.0, 6.0]]
+    assert parameter["a_static_breakpoints_1"]["value"] == [1.0, 2.0, 3.0]
+    assert parameter["a_static_breakpoints_2"]["value"] == [10.0, 20.0]
+
+
+def test_load_missing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    """A missing file results in no parameters and a message.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        capsys (pytest.CaptureFixture[str]): Captured output.
+    """
+    assert DCMI(file_path=tmp_path / "missing.dcm").parameter == {}
+    assert "DCM file not found" in capsys.readouterr().out
