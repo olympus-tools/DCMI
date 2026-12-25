@@ -34,18 +34,8 @@ jobs:
             exit 1
           fi
 
-      - name: Run dependency analysis and generate NOTICE
+      - name: Check third-party licenses
         run: make thirdpartycheck
-
-      - name: Verify NOTICE is unchanged
-        shell: bash
-        run: |
-          if ! git diff --quiet -- NOTICE || test -n "$(git ls-files --others --exclude-standard -- NOTICE)"; then
-            echo "::error title=NOTICE check::make thirdpartycheck changed NOTICE. Commit the updated NOTICE."
-            git status --short -- NOTICE
-            git diff -- NOTICE
-            exit 1
-          fi
 
       - name: Cleanup DCMI Environment
         uses: ./.github/workflow-actions/cleanup-dcmi

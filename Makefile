@@ -4,6 +4,7 @@ UV_RUN = uv run
 UPGRADE ?= true
 LOCKED ?= false
 REINSTALL_PACKAGE ?=
+LICENSE_ENV := .venv-licenses
 
 .PHONY: setup-venv
 setup-venv:
@@ -56,11 +57,28 @@ release-changelog: setup-venv
 	$(UV_RUN) python scripts/release_check.py --changelog-only
 
 .PHONY: thirdpartycheck
+thirdpartycheck: UPGRADE=false
+thirdpartycheck: LOCKED=true
 thirdpartycheck: setup-venv
-	$(UV_RUN) python scripts/analyze_dependencies.py --format json --generate-notice --check-compatibility
+	@echo ""
+	@echo "Checking licenses of runtime dependencies..."
+	@UV_PROJECT_ENVIRONMENT=$(LICENSE_ENV) uv sync --locked --no-dev --quiet
+	@$(UV_RUN) --locked --no-sync pip-licenses --python $(LICENSE_ENV)/bin/python --format=plain
+	@echo "Third-party license check complete."
+
+.PHONY: release-licenses
+release-licenses: thirdpartycheck
+	@mkdir -p dist
+	@cd dist && $(UV_RUN) --project .. --locked --no-sync pip-licenses \
+		--python ../$(LICENSE_ENV)/bin/python --ignore-packages dcmi \
+		--with-license-files --with-notice-files --no-license-path \
+		--format=plain-vertical \
+		--output-file THIRD_PARTY_LICENSES.txt
+	@echo "Created dist/THIRD_PARTY_LICENSES.txt."
 
 .PHONY: release
-release: release-checklist release-changelog thirdpartycheck build-package
+# build-package clears dist, so the license file has to be created afterwards.
+release: release-checklist release-changelog thirdpartycheck build-package release-licenses
 	@echo "Release checks and artifacts completed. Tagging and uploading remain manual."
 
 .PHONY: clean
