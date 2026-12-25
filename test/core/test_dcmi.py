@@ -537,3 +537,20 @@ def test_write_skips_only_static_axes(tmp_path: Path):
 
     assert "STUETZSTELLENVERTEILUNG" not in text
     assert "FESTWERT b_static_breakpoints_1" in text
+
+
+def test_write_format_2(tmp_path: Path):
+    """The file declares format 2.0 and marks axis names as in the specification.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    _, _, text = _write_and_read(
+        tmp_path,
+        "STUETZSTELLENVERTEILUNG ax 1\n ST/X 1\nEND\n"
+        "GRUPPENKENNLINIE a 1\n*SSTX ax\n ST/X 1\n WERT 2\nEND\n",
+    )
+
+    lines = [line for line in text.splitlines() if line]
+    assert next(line for line in lines if line[0] != "*") == "KONSERVIERUNG_FORMAT 2.0"
+    assert "*SSTX ax" in lines

@@ -379,7 +379,7 @@ class DCMI:
         output_path: Path,
         meta_data: dict[str, str],
     ):
-        """Write `parameter` to a DCM file.
+        """Write `parameter` to a DCM file in format 2.0.
 
         An existing file stays unchanged if a parameter is invalid.
 
@@ -399,6 +399,8 @@ class DCMI:
             f"* Erstellt mit ARES {meta_data.get('version', 'UNKNOWN')}",
             f"* Erstellt von: {meta_data.get('username', 'UNKNOWN')}",
             f"* Erstellt am: {time_stamp.strftime('%d.%m.%Y %H:%M:%S')}",
+            "",
+            "KONSERVIERUNG_FORMAT 2.0",
             "\n",
         ]
         metadata_str = "\n".join(metadata_str)
@@ -497,9 +499,9 @@ class DCMI:
             units = axis_units + units
 
             if keyword in _GROUP_KEYWORDS:
-                axis_names = [f"* SSTX {parameter.name_breakpoints_1}"]
+                axis_names = [f"*SSTX {parameter.name_breakpoints_1}"]
                 if keyword in _MAP_KEYWORDS:
-                    axis_names.append(f"* SSTY {parameter.name_breakpoints_2}")
+                    axis_names.append(f"*SSTY {parameter.name_breakpoints_2}")
 
         return "\n".join(
             [

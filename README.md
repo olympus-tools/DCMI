@@ -114,7 +114,11 @@ dcm.write(
 An invalid parameter raises a `ValueError`, and an existing file stays unchanged. If
 the file cannot be written, DCMI raises an `OSError`.
 
+Files are written in DCM format 2.0.
+
 ## Supported Keywords
+
+DCMI follows the ETAS technical note "DCM File Formats" for format 2.x:
 
 - **Values:** `FESTWERT`, `TEXTSTRING`, `FESTWERTEBLOCK`
 - **Curves:** `KENNLINIE`, `FESTKENNLINIE`, `GRUPPENKENNLINIE`
