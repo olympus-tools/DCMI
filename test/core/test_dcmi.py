@@ -451,8 +451,11 @@ def test_write_supports_attributes(tmp_path: Path):
             },
             "values of parameter 'a' do not match its axis",
         ),
+        ({"dcm_keyword": "FESTWERT", "value": float("nan")}, "nan cannot be written"),
+        ({"dcm_keyword": "FESTWERT", "value": 'x"y'}, "contains quotes"),
+        ({"dcm_keyword": "FESTWERT", "value": "x\n"}, "contains quotes or line"),
     ],
-    ids=["keyword", "axis", "map_size", "curve_size"],
+    ids=["keyword", "axis", "map_size", "curve_size", "nan", "quotes", "line_break"],
 )
 def test_write_invalid_parameter_keeps_existing_file(
     tmp_path: Path, parameter: dict, message: str
@@ -502,12 +505,12 @@ def test_write_map_format(tmp_path: Path):
 
     lines = [line.strip() for line in text.splitlines()]
     assert "KENNFELD a 3 2" in lines
-    start = lines.index("ST/X 1.0 2.0 3.0")
+    start = lines.index("ST/X 1 2 3")
     assert lines[start + 1 : start + 5] == [
-        "ST/Y 10.0",
-        "WERT 1.0 2.0 3.0",
-        "ST/Y 20.0",
-        "WERT 4.0 5.0 6.0",
+        "ST/Y 10",
+        "WERT 1 2 3",
+        "ST/Y 20",
+        "WERT 4 5 6",
     ]
 
 
@@ -554,3 +557,33 @@ def test_write_format_2(tmp_path: Path):
     lines = [line for line in text.splitlines() if line]
     assert next(line for line in lines if line[0] != "*") == "KONSERVIERUNG_FORMAT 2.0"
     assert "*SSTX ax" in lines
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (True, "WERT 1"),
+        (False, "WERT 0"),
+        (-98.0, "WERT -98"),
+        (0.25, "WERT 0.25"),
+        (1e22, "WERT 1e+22"),
+        ("on", 'TEXT "on"'),
+    ],
+)
+def test_write_value_format(
+    tmp_path: Path, value: bool | int | float | str, expected: str
+):
+    """Values are written in a notation that is valid in format 2.x.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        value (bool | int | float | str): Value to write.
+        expected (str): Expected line in the file.
+    """
+    output_path = tmp_path / "output.dcm"
+    dcm = DCMI()
+    dcm.parameter["a"] = {"dcm_keyword": "FESTWERT", "value": value}
+
+    dcm.write(output_path=output_path, meta_data=META_DATA)
+
+    assert f"\t{expected}\n" in output_path.read_text(encoding="utf-8")

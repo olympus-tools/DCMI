@@ -49,6 +49,7 @@ _FIELDS = (
     "name_breakpoints_1",
     "name_breakpoints_2",
 )
+_MAX_EXACT_INTEGER = 2**53
 _STATIC_AXIS_SUFFIXES = ("_static_breakpoints_1", "_static_breakpoints_2")
 _MAP_KEYWORDS = ("KENNFELD", "FESTKENNFELD", "GRUPPENKENNFELD")
 _GROUP_KEYWORDS = ("GRUPPENKENNLINIE", "GRUPPENKENNFELD")
@@ -451,8 +452,9 @@ class DCMI:
             units = DCMI._dcm_text_str("EINHEIT_W", parameter.unit)
 
         if keyword in ("FESTWERT", "TEXTSTRING"):
-            is_text = keyword == "TEXTSTRING" or isinstance(value, str)
-            lines = [f'\tTEXT\t"{value}"' if is_text else f"\tWERT\t{value!s}"]
+            lines = DCMI._dcm_array1d_str(
+                "WERT", [str(value) if keyword == "TEXTSTRING" else value]
+            )
         elif keyword == "STUETZSTELLENVERTEILUNG":
             dimensions = f" {len(value)}"
             units = DCMI._dcm_text_str("EINHEIT_X", parameter.unit)
@@ -530,6 +532,32 @@ class DCMI:
 
     @staticmethod
     @typechecked
+    def _dcm_value_str(value: bool | int | float | str) -> str:
+        """Format a single value.
+
+        Booleans are written as 1 and 0. Whole numbers are written without decimal
+        point, which is valid for integer and floating-point parameters.
+
+        Args:
+            value (bool | int | float | str): Value to write.
+
+        Returns:
+            str: The formatted value, with quotes for texts.
+        """
+        if isinstance(value, str):
+            if '"' in value or "".join(value.splitlines()) != value:
+                raise ValueError(f"The text {value!r} contains quotes or line breaks.")
+            return f'"{value}"'
+        if not math.isfinite(value):
+            raise ValueError(f"The value {value} cannot be written to a DCM file.")
+        if isinstance(value, float) and not (
+            value.is_integer() and abs(value) < _MAX_EXACT_INTEGER
+        ):
+            return str(value)
+        return str(int(value))
+
+    @staticmethod
+    @typechecked
     def _dcm_array1d_str(title: str, input_array: list[int | float | str]) -> list[str]:
         """Formats a one-dimensional array into DCM string lines.
 
@@ -545,7 +573,7 @@ class DCMI:
         output_array = []
         for is_text, group in groupby(input_array, key=lambda n: isinstance(n, str)):
             line_title = text_titles[title] if is_text else title
-            values = [f'"{n}"' if is_text else str(n) for n in group]
+            values = [DCMI._dcm_value_str(n) for n in group]
             output_array.extend(
                 f"\t\t{line_title} {' '.join(values[i : i + DCMI.DCMValueLength])}"
                 for i in range(0, len(values), DCMI.DCMValueLength)

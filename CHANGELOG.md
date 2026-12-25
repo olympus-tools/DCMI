@@ -24,7 +24,7 @@ and the project follows [Semantic Versioning](https://semver.org/).
   returned when reading, instead of `value[y][x]`.
 - Errors while reading and writing are raised as `OSError` or `ValueError` instead
   of being printed.
-- Files are written in DCM format 2.0.
+- Files are written in DCM format 2.0, without decimal point for whole numbers.
 - Parameters whose number of values does not match the declared size raise a
   `ValueError`.
 
