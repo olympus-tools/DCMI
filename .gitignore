@@ -2,26 +2,25 @@
 examples/output/*
 dist/*
 logs/*
-dist/*
 build/*
-docs/_build/*
+docs/sphinx/_build/*
 
 # python
-**/.venv/*
 **/env/
 *.env/
 **/__pycache__/*
 **/dcmi.egg-info/*
 **/DCMI.egg-info/*
-dcmi/core/version.py
 *.pyc
 *.pyo
+.python-version
 
 # coverage
 .coverage
 .coverage.*
 htmlcov/
+cov_annotate/
 
 # others
-
-# exceptions
+*.log
+*.spec

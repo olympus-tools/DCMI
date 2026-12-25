@@ -1,9 +1,34 @@
-# Commands for developing, testing, building, and releasing DCMI.
+# makefile to manage project
+# commands:
+#   - make setup-venv
+#   - make test-requirements
+#   - make test-coverage
+#   - make format
+#   - make format-check
+#   - make lint
+#   - make type-check
+#   - make build-package
+#   - make docs
+#   - make clean
+#   - make release-checklist
+#   - make release-changelog
+#   - make thirdpartycheck
+#   - make release-licenses
+#   - make release-artefacts
+#   - make release-upload
+#   - make release
 
-UV_RUN = uv run
+RELEASE_TAG := $(shell git describe --tags --exact-match --match 'v[0-9]*' 2>/dev/null)
+VERSION := $(shell sed -n 's/^version = "\([^"]*\)"/\1/p' pyproject.toml)
+RELEASE_ARCHIVE := dist/dcmi-$(VERSION)-release.zip
 UPGRADE ?= true
 LOCKED ?= false
 REINSTALL_PACKAGE ?=
+LICENSE_ENV := .venv-licenses
+
+# Run targets in order, even with `make -j`. Otherwise `make release` could ask for
+# the upload before the checks and builds are finished.
+.NOTPARALLEL:
 
 .PHONY: setup-venv
 setup-venv:
@@ -19,50 +44,100 @@ setup-venv:
 
 .PHONY: test-requirements
 test-requirements: setup-venv
-	$(UV_RUN) pytest
+	uv run pytest
 
 .PHONY: test-coverage
 test-coverage: setup-venv
-	$(UV_RUN) pytest --cov=dcmi --cov-report=html --cov-report=term-missing
+	uv run pytest --cov --cov-report=html --cov-report=term-missing
 
 .PHONY: format
 format: setup-venv
-	$(UV_RUN) ruff format .
+	uv run ruff format .
 
 .PHONY: format-check
 format-check: setup-venv
-	$(UV_RUN) ruff format --check .
+	uv run ruff format --check .
 
 .PHONY: lint
 lint: setup-venv
-	$(UV_RUN) ruff check .
+	uv run ruff check .
 
 .PHONY: type-check
 type-check: setup-venv
-	$(UV_RUN) pyright
+	uv run pyright
 
 .PHONY: build-package
 build-package: setup-venv
-	rm -rf dist
+	@echo "Building Python packages..."
 	uv build
-	$(UV_RUN) twine check dist/*.whl dist/*.tar.gz
+	uv run twine check dist/*.whl dist/*.tar.gz
 
 .PHONY: release-checklist
-release-checklist: setup-venv
-	$(UV_RUN) python scripts/release_check.py
+release-checklist:
+	@echo "DCMI Release Checklist:"
+	@test -n "$(VERSION)" || (echo "Error: no version found in pyproject.toml."; exit 1)
+	@test "$(RELEASE_TAG)" = "v$(VERSION)" || (echo "Error: current commit must have tag v$(VERSION)."; exit 1)
+	@test -z "$$(git status --porcelain)" || (echo "Error: working tree must be clean."; git status --short; exit 1)
+	@grep -q '^## \[$(VERSION)\]' CHANGELOG.md || (echo "Error: CHANGELOG.md has no section for $(VERSION)."; exit 1)
+	@echo "Release $(VERSION) is tagged on the current commit."
 
 .PHONY: release-changelog
-release-changelog: setup-venv
-	$(UV_RUN) python scripts/release_check.py --changelog-only
+release-changelog:
+	@test -n "$(VERSION)" || (echo "Error: run this target on a tagged commit."; exit 1)
+	@grep -q '^## \[$(VERSION)\]' CHANGELOG.md || (echo "Error: add ## [$(VERSION)] to CHANGELOG.md before releasing."; exit 1)
+	@echo "CHANGELOG.md contains release $(VERSION)."
 
 .PHONY: thirdpartycheck
+thirdpartycheck: UPGRADE=false
+thirdpartycheck: LOCKED=true
 thirdpartycheck: setup-venv
-	$(UV_RUN) python scripts/analyze_dependencies.py --format json --generate-notice --check-compatibility
+	@echo ""
+	@echo "Checking licenses of runtime dependencies..."
+	@UV_PROJECT_ENVIRONMENT=$(LICENSE_ENV) uv sync --locked --no-dev --quiet
+	@uv run --locked --no-sync pip-licenses --python $(LICENSE_ENV)/bin/python --format=plain
+	@echo "Third-party license check complete."
+
+.PHONY: release-licenses
+release-licenses: thirdpartycheck
+	@mkdir -p dist
+	@cd dist && uv run --project .. --locked --no-sync pip-licenses \
+		--python ../$(LICENSE_ENV)/bin/python --ignore-packages dcmi \
+		--with-license-files --with-notice-files --no-license-path \
+		--format=plain-vertical \
+		--output-file THIRD_PARTY_LICENSES.txt
+	@echo "Created dist/THIRD_PARTY_LICENSES.txt."
+
+.PHONY: release-upload
+release-upload:
+	@echo ""
+	@printf "Upload Python packages to TestPyPI, PyPI, or skip? [test/pypi/skip] "; \
+	read -r REPO; \
+	if [ "$$REPO" = "test" ]; then \
+		uv run twine upload --repository testpypi dist/*.whl dist/*.tar.gz; \
+	elif [ "$$REPO" = "pypi" ]; then \
+		uv run twine upload dist/*.whl dist/*.tar.gz; \
+	elif [ "$$REPO" = "skip" ]; then \
+		echo "Upload skipped."; \
+	else \
+		echo "Invalid choice. Aborting."; exit 1; \
+	fi
 
 .PHONY: release
-release: release-checklist release-changelog thirdpartycheck build-package
-	@echo "Release checks and artifacts completed. Tagging and uploading remain manual."
+release: release-checklist release-changelog release-licenses docs build-package release-artefacts release-upload
+	@echo ""
+	@echo "Release process complete!"
+
+.PHONY: release-artefacts
+release-artefacts: docs build-package release-licenses
+	@echo "Creating release archive $(RELEASE_ARCHIVE)..."
+	uv run python scripts/create_release_archive.py --version "$(VERSION)" --docs-dir docs/sphinx/_build/html
+
+.PHONY: docs
+docs: setup-venv
+	uv run sphinx-build -M html docs/sphinx docs/sphinx/_build
+	@echo ""
+	@echo "Open docs/sphinx/_build/html/index.html in your browser."
 
 .PHONY: clean
 clean:
-	$(UV_RUN) python scripts/clean.py $(if $(filter true TRUE 1,$(CLEAN_CONFIRM)),--yes,)
+	uv run python scripts/clean.py

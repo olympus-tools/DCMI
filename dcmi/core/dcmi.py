@@ -13,10 +13,8 @@ ________________________________________________________________________
 |                     DCMI (*.dcm file interface) (c)                  |
 |______________________________________________________________________|
 
-Copyright 2025 olympus-tools contributors. Dependencies and licenses
-are listed in the NOTICE file:
-
-    https://github.com/olympus-tools/DCMI/blob/master/NOTICE
+Copyright 2026 olympus-tools contributors. Third-party licenses are
+listed in THIRD_PARTY_LICENSES.txt, shipped with every release archive.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -48,16 +46,11 @@ class DCMI:
     This class loads and manages DCM parameter files, providing access to
     the parsed parameters through a dictionary.
 
-    Usage:
-        # Load from file
-        param = DCMI(file_path="path/to/file.dcm")
-        if param.parameter:
-            # Access parameter
-            value = param.parameter["parameter_name"]
+    Example::
 
-        # Create empty
-        param = DCMI()
-        param.parameter["new_param"] = {...}
+        param = DCMI(file_path=Path("path/to/file.dcm"))
+        if param.parameter:
+            value = param.parameter["parameter_name"]["value"]
     """
 
     DCMValueLength = 6
