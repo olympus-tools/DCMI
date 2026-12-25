@@ -173,6 +173,29 @@ def test_load_map_adds_static_axes(tmp_path: Path, keyword: str):
     assert parameter["a_static_breakpoints_2"]["value"] == [10.0, 20.0]
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        "* FESTWERT list\nFESTWERT a\n WERT 1\nEND\n",
+        'FUNKTIONEN\n FKT f "" "all KENNFELD data"\nEND\nFESTWERT a\n WERT 1\nEND\n',
+        "FESTWERT a\n* WERT 5\n* FESTWERT old\n WERT 1\nEND\n",
+        " FESTWERT a\n WERT 1\n END\n",
+    ],
+    ids=["comment", "other_section", "comment_in_parameter", "indented"],
+)
+def test_load_ignores_keywords_outside_of_parameters(tmp_path: Path, content: str):
+    """Keywords in comments and other sections do not create or change parameters.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        content (str): Content of the DCM file.
+    """
+    parameter = _read(tmp_path, content).parameter
+
+    assert list(parameter) == ["a"]
+    assert parameter["a"]["value"] == 1.0
+
+
 def test_load_missing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     """A missing file results in no parameters and a message.
 

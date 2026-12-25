@@ -89,7 +89,7 @@ class DCMI:
                 "STUETZSTELLENVERTEILUNG",
             ]
             parameter_pattern = (
-                r"(?:" + "|".join(map(re.escape, keywords)) + r")[\s\S]*?^END\b"
+                r"^ *(?:" + "|".join(map(re.escape, keywords)) + r") [\s\S]*?^ *END\b"
             )
 
             parameter: dict[str, Any] = {}
@@ -118,8 +118,11 @@ class DCMI:
                     name_breakpoints_2 = None
 
                     for line in lines:
-                        line = re.sub(r"^\*", "", line)
                         line = line.strip()
+                        if line.startswith("*"):
+                            line = line[1:].strip()
+                            if not line.startswith(("SSTX", "SSTY")):
+                                continue
                         line_tokens = DCMI._split_line_tokens(line)
 
                         if line.startswith(tuple(keywords)):
