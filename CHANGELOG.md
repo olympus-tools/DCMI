@@ -24,6 +24,8 @@ and the project follows [Semantic Versioning](https://semver.org/).
   returned when reading, instead of `value[y][x]`.
 - Errors while reading and writing are raised as `OSError` or `ValueError` instead
   of being printed.
+- Parameters whose number of values does not match the declared size raise a
+  `ValueError`.
 
 ### Fixed
 

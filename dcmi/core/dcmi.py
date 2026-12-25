@@ -31,6 +31,7 @@ limitations under the License:
     https://github.com/olympus-tools/DCMI/blob/master/LICENSE
 """
 
+import math
 import re
 from datetime import datetime
 from itertools import groupby
@@ -198,8 +199,16 @@ class DCMI:
         }
         result = {name: parameter}
 
-        if keyword in ("FESTWERT", "TEXTSTRING") and not value:
-            raise ValueError("The value is missing.")
+        sizes: list[int] = []
+        if keyword in ("FESTWERT", "TEXTSTRING"):
+            if not value:
+                raise ValueError("The value is missing.")
+        else:
+            sizes = [
+                int(size) for size in " ".join(dimensions).replace("@", " ").split()
+            ]
+            DCMI._check_sizes(keyword, sizes, value, breakpoints_1, breakpoints_2)
+
         if keyword == "STUETZSTELLENVERTEILUNG":
             parameter["unit"] = texts.get("EINHEIT_X")
             parameter["value"] = breakpoints_1
@@ -212,17 +221,14 @@ class DCMI:
         if keyword == "FESTWERT":
             parameter["value"] = value[0]
         elif keyword == "FESTWERTEBLOCK":
-            sizes = [int(size) for size in dimensions if "@" not in size]
             parameter["value"] = (
-                value if len(sizes) <= 1 else DCMI._reshape(value, sizes[0], sizes[1])
+                value if len(sizes) == 1 else DCMI._reshape(value, sizes[0], sizes[1])
             )
         else:
             axes = [("X", breakpoints_1)]
             if keyword in _MAP_KEYWORDS:
                 axes.append(("Y", breakpoints_2))
-                parameter["value"] = DCMI._reshape(
-                    value, len(breakpoints_1), len(breakpoints_2)
-                )
+                parameter["value"] = DCMI._reshape(value, sizes[0], sizes[1])
             else:
                 parameter["value"] = value
 
@@ -244,6 +250,48 @@ class DCMI:
 
     @staticmethod
     @typechecked
+    def _check_sizes(
+        keyword: str,
+        sizes: list[int],
+        value: list[float | str],
+        breakpoints_1: list[float | str],
+        breakpoints_2: list[float | str],
+    ):
+        """Check the number of values and breakpoints against the declared sizes.
+
+        Args:
+            keyword (str): DCM keyword of the parameter.
+            sizes (list[int]): Sizes declared after the name.
+            value (list[float | str]): Values in the order of the file.
+            breakpoints_1 (list[float | str]): Breakpoints of the x-axis.
+            breakpoints_2 (list[float | str]): Breakpoints of the y-axis.
+        """
+        if keyword in _MAP_KEYWORDS:
+            expected_sizes = (2,)
+        elif keyword == "FESTWERTEBLOCK":
+            expected_sizes = (1, 2)
+        else:
+            expected_sizes = (1,)
+        if len(sizes) not in expected_sizes:
+            raise ValueError("The size is missing or invalid.")
+
+        counts = []
+        if keyword != "STUETZSTELLENVERTEILUNG":
+            counts.append(("values", math.prod(sizes), len(value)))
+        if keyword != "FESTWERTEBLOCK":
+            axes = [("x-axis breakpoints", sizes[0], len(breakpoints_1))]
+            if keyword in _MAP_KEYWORDS:
+                axes.append(("y-axis breakpoints", sizes[1], len(breakpoints_2)))
+            is_omitted = not breakpoints_1 and not breakpoints_2
+            if keyword not in _GROUP_KEYWORDS or not is_omitted:
+                counts.extend(axes)
+
+        for title, expected, found in counts:
+            if expected != found:
+                raise ValueError(f"Expected {expected} {title}, but found {found}.")
+
+    @staticmethod
+    @typechecked
     def _reshape(
         value: list[float | str], size_x: int, size_y: int
     ) -> list[list[float | str]]:
@@ -257,10 +305,6 @@ class DCMI:
         Returns:
             list[list[float | str]]: Two-dimensional list.
         """
-        if len(value) < size_x * size_y:
-            raise ValueError(
-                f"Expected {size_x * size_y} values, but found {len(value)}."
-            )
         return [[value[x + y * size_x] for y in range(size_y)] for x in range(size_x)]
 
     @staticmethod
@@ -444,6 +488,10 @@ class DCMI:
                 dimensions = f" {len(axis_x.value)} {len(axis_y.value)}"
                 lines += DCMI._dcm_map_str(axis_y.value, value)
             else:
+                if len(value) != len(axis_x.value):
+                    raise ValueError(
+                        f"The values of parameter '{name}' do not match its axis."
+                    )
                 dimensions = f" {len(value)}"
                 lines += DCMI._dcm_array1d_str("WERT", value)
             units = axis_units + units

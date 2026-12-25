@@ -248,9 +248,15 @@ def test_load_missing_file(tmp_path: Path):
         ("FESTWERT b\nEND\n", "'FESTWERT b'.*value is missing"),
         ("TEXTSTRING b\nEND\n", "'TEXTSTRING b'.*value is missing"),
         ("FESTWERTEBLOCK b 3 @ 2\n WERT 1 2\nEND\n", "b 3 @ 2'.*Expected 6.*found 2"),
-        ("KENNFELD b 1 2\n ST/X 1\n ST/Y 1 2\n WERT 1\nEND\n", "Expected 2.*found 1"),
+        ("FESTWERTEBLOCK b\n WERT 1\nEND\n", "size is missing"),
+        ("KENNLINIE b 2\n ST/X 1\n WERT 1 2\nEND\n", "2 x-axis.*found 1"),
+        ("KENNFELD b 1 2\n ST/X 1\n ST/Y 1\n WERT 1 2\nEND\n", "2 y-axis.*found 1"),
+        (
+            "KENNFELD b 1 2\n ST/X 1\n ST/Y 1 2\n WERT 1\nEND\n",
+            "Expected 2 values.*found 1",
+        ),
     ],
-    ids=["name", "scalar", "text", "block", "map"],
+    ids=["name", "scalar", "text", "block", "size", "x_axis", "y_axis", "map"],
 )
 def test_load_invalid_parameter(tmp_path: Path, content: str, message: str):
     """An invalid parameter raises an error that names it.
@@ -279,6 +285,44 @@ def test_load_axis_name_with_module(tmp_path: Path):
 
     assert parameter["a"]["name_breakpoints_1"] == "ax"
     assert parameter["b"]["name_breakpoints_1"] == "unknown\\module"
+
+
+def test_load_scalar_ignores_size(tmp_path: Path):
+    """Scalars written by older DCMI versions have `None` as size.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    parameter = _read(tmp_path, "FESTWERT a None\n WERT 1\nEND\n").parameter
+
+    assert parameter["a"]["value"] == 1.0
+
+
+def test_load_matrix_size_without_spaces(tmp_path: Path):
+    """The size of a matrix does not need spaces around the separator.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    parameter = _read(
+        tmp_path, "FESTWERTEBLOCK a 2@2\n WERT 1 2\n WERT 3 4\nEND\n"
+    ).parameter
+
+    assert parameter["a"]["value"] == [[1.0, 3.0], [2.0, 4.0]]
+
+
+def test_load_group_map_without_breakpoints(tmp_path: Path):
+    """Format 1.x may omit the breakpoints of group maps.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+    """
+    parameter = _read(
+        tmp_path,
+        "GRUPPENKENNFELD a 2 2\n*SSTX ax\n*SSTY ay\n WERT 1 2\n WERT 3 4\nEND\n",
+    ).parameter
+
+    assert parameter["a"]["value"] == [[1.0, 3.0], [2.0, 4.0]]
 
 
 # TEST: __init__
@@ -399,8 +443,16 @@ def test_write_supports_attributes(tmp_path: Path):
             },
             "values of parameter 'a' do not match its axes",
         ),
+        (
+            {
+                "dcm_keyword": "GRUPPENKENNLINIE",
+                "value": [1.0, 2.0],
+                "name_breakpoints_1": "b",
+            },
+            "values of parameter 'a' do not match its axis",
+        ),
     ],
-    ids=["keyword", "axis", "size"],
+    ids=["keyword", "axis", "map_size", "curve_size"],
 )
 def test_write_invalid_parameter_keeps_existing_file(
     tmp_path: Path, parameter: dict, message: str
