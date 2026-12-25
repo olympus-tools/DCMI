@@ -71,9 +71,9 @@ make test-coverage
 ```
 
 Coverage is configured in `.coveragerc` with branch coverage for `dcmi`. There is
-no minimum coverage yet, because reading and writing DCM files is not tested so
-far. CI runs the unit tests with the minimum and the newest supported Python
-version. See [AGENTS.md](AGENTS.md#testing) for the full testing conventions.
+no minimum coverage yet. CI runs the unit tests with the minimum and the newest
+supported Python version. See [AGENTS.md](AGENTS.md#testing) for the full testing
+conventions.
 
 **Where to place tests:**
 - Unit tests go in `test/` directory, mirroring the structure of `dcmi/`
@@ -152,11 +152,11 @@ The public class `DCMI` in `dcmi/core/dcmi.py` reads and writes DCM files. The
 
 ### 3.2 Where to Make Changes?
 
-- **Changing how files are read?** → `_load` and `_parse_mixed_values`
-- **Changing how files are written?** → `write`, `_dcm_array1d_str`, and
-  `_dcm_array2d_str`
-- **Supporting another DCM keyword?** → `keywords` in `_load` and the `match`
-  statement in `write`
+- **Changing how files are read?** → `_load` and `_parse_parameter`
+- **Changing how files are written?** → `write`, `_format_parameter`, and
+  the `_dcm_*_str` helpers
+- **Supporting another DCM keyword?** → `_KEYWORDS`, `_parse_parameter`, and
+  `_format_parameter`
 
 ---
 

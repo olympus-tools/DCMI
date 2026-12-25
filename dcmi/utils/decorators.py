@@ -33,15 +33,16 @@ limitations under the License:
 
 import os
 import sys
+from collections.abc import Callable
+from typing import Any
 
 
-def typechecked_dev(func):
-    """Applies typeguard's @typechecked only in development mode.
+def typechecked_dev[F: Callable[..., Any]](func: F) -> F:
+    """Apply typeguard's @typechecked unless runtime type checking is disabled.
 
-    In production or frozen environments (PyInstaller), this decorator
-    does nothing, allowing the code to run without runtime type checking.
-
-    Use ARES_DISABLE_TYPEGUARD=1 to disable type checking explicitly.
+    Type checking is active by default, also in installed packages. It is inactive
+    in frozen executables (PyInstaller) and if the environment variable
+    ARES_DISABLE_TYPEGUARD=1 is set before DCMI is imported.
 
     Args:
         func (Callable): The function to decorate.

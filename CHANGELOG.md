@@ -20,6 +20,25 @@ and the project follows [Semantic Versioning](https://semver.org/).
   archive instead of the `NOTICE` file.
 - The version is defined in `pyproject.toml` instead of being derived from Git
   tags.
+- `write` expects two-dimensional values as `value[x][y]`, the same order as
+  returned when reading, instead of `value[y][x]`.
+- Errors while reading and writing are raised as `OSError` or `ValueError` instead
+  of being printed.
+- Files are written in DCM format 2.0, with one line per row of values and without
+  decimal point for whole numbers.
+- Parameters whose number of values does not match the declared size raise a
+  `ValueError`.
+
+### Fixed
+
+- Reading: keywords in comments and other sections are ignored, and files encoded
+  as Windows-1252 are supported.
+- Writing: dictionaries returned when reading are accepted, maps include their
+  y-axis, texts use `TEXT` and `ST_TX`, and missing texts are empty instead of
+  `None`.
+- Reading: axis names with a module, as written by ASCET, are supported.
+- Writing: an existing file stays unchanged if a parameter is invalid.
+- `DCMI` can be created without a file.
 
 ## [0.1.0]
 

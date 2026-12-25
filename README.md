@@ -4,16 +4,16 @@ DCMI is a standalone Python interface for reading and writing DAMOS `*.dcm` para
 
 ## Installation
 
-DCMI is distributed as a source package. The recommended way to use DCMI is within a Python virtual environment.
+The recommended way to use DCMI is within a Python virtual environment.
 
 ### Prerequisites
 
 Before setting up DCMI, ensure your system meets the following requirements:
 
 *   **Operating System**: Linux, Windows
-*   **Python**: Version equal to 3.13.7 or higher and lower than 3.15
+*   **Python**: 3.13.7 or higher, lower than 3.15
 *   **Build Tools**: `make` (only required for **Option A: Automated Setup**)
-*   **uv**: `uv` package manager alternative to pip, further information see [here](https://docs.astral.sh/uv/)
+*   **uv**: [uv package manager](https://docs.astral.sh/uv/) (only required for **Option A** and **Option B**)
 *   **Repository**: Clone DCMI:
     ```bash
     git clone https://github.com/olympus-tools/DCMI.git dcmi
@@ -96,39 +96,45 @@ The axes of `KENNLINIE`, `FESTKENNLINIE`, `KENNFELD`, and `FESTKENNFELD` are
 added as separate parameters named `<name>_static_breakpoints_1` and
 `<name>_static_breakpoints_2`.
 
-If a file is missing or cannot be parsed, DCMI prints a message and `parameter`
-is empty.
+If a file cannot be read, DCMI raises an `OSError`, for example `FileNotFoundError`.
+An invalid parameter raises a `ValueError` that names it.
 
 ### Writing a DCM file
 
-`write` expects parameters whose fields are available as attributes, not the
-dictionaries returned when reading:
+`write` accepts the dictionaries returned when reading, or objects with the same
+fields as attributes:
 
 ```python
-from types import SimpleNamespace
-
-dcm.parameter = {
-    name: SimpleNamespace(**parameter) for name, parameter in dcm.parameter.items()
-}
 dcm.write(
     output_path=Path("output.dcm"),
     meta_data={"version": "0.1.0", "username": "your name"},
 )
 ```
 
-> [!WARNING]
-> Two-dimensional parameters are currently not written correctly: `KENNFELD`
-> and `FESTKENNFELD` are written without their y-axis. For `GRUPPENKENNFELD` and
-> two-dimensional `FESTWERTEBLOCK`, `write` expects `value[y][x]` instead of the
-> `value[x][y]` returned when reading. Errors while writing are printed, not
-> raised.
+An invalid parameter raises a `ValueError`, and an existing file stays unchanged. If
+the file cannot be written, DCMI raises an `OSError`.
+
+Files are written in DCM format 2.0. Missing descriptions and units are written as
+empty texts, and quotes in them are replaced by apostrophes. `NaN` and infinite values
+raise a `ValueError`, because the format does not support them.
 
 ## Supported Keywords
+
+DCMI follows the ETAS technical note "DCM File Formats" for format 2.x:
 
 - **Values:** `FESTWERT`, `TEXTSTRING`, `FESTWERTEBLOCK`
 - **Curves:** `KENNLINIE`, `FESTKENNLINIE`, `GRUPPENKENNLINIE`
 - **Maps:** `KENNFELD`, `FESTKENNFELD`, `GRUPPENKENNFELD`
 - **Axes:** `STUETZSTELLENVERTEILUNG`
+
+`TEXTSTRING` and the axis keywords `ST_TX/X` and `ST_TX/Y` for texts are not part of
+the technical note.
+
+> [!WARNING]
+> Function definitions, module headers, variant coding, and the lines `FUNKTION`,
+> `DISPLAYNAME`, and `VAR` are ignored when reading and therefore missing after
+> writing. If a file contains several variants of a parameter, only the last one is
+> kept.
 
 ## Releases
 
@@ -153,15 +159,3 @@ This project is licensed under the Apache License 2.0 — see the [LICENSE](http
 ### Third-Party Dependencies
 
 This project includes or depends on third-party software components. The licenses of all runtime dependencies are listed in `THIRD_PARTY_LICENSES.txt`, which is part of every release archive.
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
