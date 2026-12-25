@@ -99,13 +99,13 @@ class DCMI:
 
     @typechecked
     def _load(self, file_path: Path) -> dict[str, Any]:
-        """Parses a DCM file and converts it to a validated ParameterModel object.
+        """Parse a DCM file into the parameter dictionary.
 
         Args:
             file_path (Path): Path to the DCM file to load.
 
         Returns:
-            dict[str, Any]: Validated parameter dictionary. Returns empty dict on error.
+            dict[str, Any]: Parameters by name, empty if the file cannot be read.
         """
         try:
             with open(file_path, encoding=DCMI._detect_encoding(file_path)) as dcm_file:
@@ -317,19 +317,18 @@ class DCMI:
         output_path: Path,
         meta_data: dict[str, str],
     ):
-        """Writes the loaded parameter model to a DCM file.
+        """Write `parameter` to a DCM file.
 
-        The method formats the validated Pydantic object into a DCM-compliant
-        string and saves it to the specified file path. It handles various
-        DCM parameter types (e.g., FESTWERT, KENNFELD).
+        Errors are printed, not raised. An existing file stays unchanged if a
+        parameter is invalid.
 
         DAMOS DCM format is defined on:
         https://www.etas.com/ww/en/downloads/?path=%252F&page=1&order=asc&layout=table&search=TechNote_DCM_File_Formats.pdf
 
         Args:
             output_path (Path): The full path to the output DCM file.
-            meta_data (dict[str, str]): A dictionary containing metadata such as the ARES
-                version and the current username.
+            meta_data (dict[str, str]): Metadata for the file header with the
+                optional keys `version` (ARES version) and `username`.
         """
         try:
             encoding_type = "utf-8"

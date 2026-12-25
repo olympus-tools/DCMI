@@ -4,16 +4,16 @@ DCMI is a standalone Python interface for reading and writing DAMOS `*.dcm` para
 
 ## Installation
 
-DCMI is distributed as a source package. The recommended way to use DCMI is within a Python virtual environment.
+The recommended way to use DCMI is within a Python virtual environment.
 
 ### Prerequisites
 
 Before setting up DCMI, ensure your system meets the following requirements:
 
 *   **Operating System**: Linux, Windows
-*   **Python**: Version equal to 3.13.7 or higher and lower than 3.15
+*   **Python**: 3.13.7 or higher, lower than 3.15
 *   **Build Tools**: `make` (only required for **Option A: Automated Setup**)
-*   **uv**: `uv` package manager alternative to pip, further information see [here](https://docs.astral.sh/uv/)
+*   **uv**: [uv package manager](https://docs.astral.sh/uv/) (only required for **Option A** and **Option B**)
 *   **Repository**: Clone DCMI:
     ```bash
     git clone https://github.com/olympus-tools/DCMI.git dcmi
@@ -144,15 +144,3 @@ This project is licensed under the Apache License 2.0 — see the [LICENSE](http
 ### Third-Party Dependencies
 
 This project includes or depends on third-party software components. The licenses of all runtime dependencies are listed in `THIRD_PARTY_LICENSES.txt`, which is part of every release archive.
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.

@@ -23,6 +23,16 @@ and the project follows [Semantic Versioning](https://semver.org/).
 - `write` expects two-dimensional values as `value[x][y]`, the same order as
   returned when reading, instead of `value[y][x]`.
 
+### Fixed
+
+- Reading: keywords in comments and other sections are ignored, and files encoded
+  as Windows-1252 are supported.
+- Writing: dictionaries returned when reading are accepted, maps include their
+  y-axis, texts use `TEXT` and `ST_TX`, and missing fields are omitted instead of
+  written as `None`.
+- Writing: an existing file stays unchanged if a parameter is invalid.
+- `DCMI` can be created without a file.
+
 ## [0.1.0]
 
 Initial documented release. The release tag is `v0.1.0`.
