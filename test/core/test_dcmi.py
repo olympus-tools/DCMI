@@ -196,6 +196,26 @@ def test_load_ignores_keywords_outside_of_parameters(tmp_path: Path, content: st
     assert parameter["a"]["value"] == 1.0
 
 
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1252"])
+def test_load_supports_encoding(tmp_path: Path, encoding: str):
+    """Files are read independent of the encodings used by common tools.
+
+    Args:
+        tmp_path (Path): Temporary directory.
+        encoding (str): Encoding of the DCM file.
+    """
+    file_path = tmp_path / "input.dcm"
+    file_path.write_text(
+        'FESTWERT a\n LANGNAME "Kühler"\n EINHEIT_W "°C"\n WERT 1\nEND\n',
+        encoding=encoding,
+    )
+
+    parameter = DCMI(file_path=file_path).parameter
+
+    assert parameter["a"]["description"] == "Kühler"
+    assert parameter["a"]["unit"] == "°C"
+
+
 def test_load_missing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     """A missing file results in no parameters and a message.
 

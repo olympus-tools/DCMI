@@ -94,7 +94,7 @@ class DCMI:
 
             parameter: dict[str, Any] = {}
 
-            with open(self.file_path, "r", encoding="utf-8") as dcm_file:
+            with open(self.file_path, encoding=self._detect_encoding()) as dcm_file:
                 dcm_content = dcm_file.read()
                 dcm_content = dcm_content.replace("\t", " ")
                 dcm_parameters = re.findall(
@@ -302,6 +302,24 @@ class DCMI:
             error_msg = f"An unexpected error occurred while parsing the DCM file '{self.file_path}': {e}"
             print(error_msg)
             return {}
+
+    @typechecked
+    def _detect_encoding(self) -> str:
+        """Return the encoding of the DCM file: UTF-8 or Windows-1252.
+
+        Calibration tools on Windows commonly write DCM files as Windows-1252. Text
+        in this encoding with umlauts or a degree sign is practically never valid
+        UTF-8, therefore trying UTF-8 first is safe. A UTF-8 byte order mark is
+        skipped.
+
+        Returns:
+            str: Name of the encoding.
+        """
+        try:
+            self.file_path.read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            return "cp1252"
+        return "utf-8-sig"
 
     @staticmethod
     @typechecked
